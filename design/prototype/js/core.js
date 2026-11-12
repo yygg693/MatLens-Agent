@@ -48,7 +48,15 @@ export const TOOL_ICON = {
 };
 
 export function toolCatColor(cat) {
-  return ({ '材料计算': '#38bdf8', '实验辅助': '#34d399', '数据处理': '#a5b4fc', '写作': '#fbbf24', '知识库': '#f472b6' })[cat] || '#94a3b8';
+  // 2026-11-12：分类色接皮肤令牌（原先 5 个 hex 写死，16 套皮肤下工具卡图标永远同一套蓝绿紫）
+  const map = {
+    '材料计算': _cssVar('--ml-sky', '#38bdf8'),
+    '实验辅助': _cssVar('--ml-teal', '#34d399'),
+    '数据处理': _cssVar('--ml-indigo', '#a5b4fc'),
+    '写作': _cssVar('--ml-warn', '#fbbf24'),
+    '知识库': _cssVar('--ml-cyan', '#f472b6'),
+  };
+  return map[cat] || _cssVar('--ml-text-faint', '#94a3b8');
 }
 
 /* 右侧辅助栏卡片壳 */
@@ -305,28 +313,34 @@ function _tokenOverlay() {
     if (old) old.remove();
     const mask = document.createElement('div');
     mask.id = 'matlens-token-modal';
-    mask.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);' +
+    mask.style.cssText = 'position:fixed;inset:0;z-index:9999;background:var(--ml-scrim);' +
+      'backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);' +
       'display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;';
     const card = document.createElement('div');
-    card.style.cssText = 'background:#1e293b;color:#e2e8f0;padding:22px 24px;border-radius:12px;' +
-      'width:320px;box-shadow:0 12px 40px rgba(0,0,0,.4);';
+    // 2026-11-12：浮层配色接令牌 —— 原先写死 #1e293b/#0f172a/#38bdf8 与 12px 圆角，
+    // 在 5 套浅色皮肤下会掉出一块深色板，圆角也跟皮肤半径不一致
+    card.style.cssText = 'background:var(--ml-card-solid,#1e293b);color:var(--ml-text,#e2e8f0);' +
+      'padding:22px 24px;border-radius:var(--radius-l,12px);border:1px solid var(--ml-card-border);' +
+      'width:320px;box-shadow:var(--ml-shadow-modal,0 12px 40px rgba(0,0,0,.4));';
     const title = document.createElement('div');
     title.style.cssText = 'font-size:15px;font-weight:600;margin-bottom:6px;';
     title.textContent = 'MatLens 需要访问令牌';
     const sub = document.createElement('div');
-    sub.style.cssText = 'font-size:12px;color:#94a3b8;margin-bottom:14px;';
+    sub.style.cssText = 'font-size:12px;color:var(--ml-text-dim,#94a3b8);margin-bottom:14px;';
     sub.textContent = '服务端已开启鉴权，请输入 Bearer Token';
     const input = document.createElement('input');
     input.type = 'password';
     input.placeholder = '粘贴 token';
-    input.style.cssText = 'width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;' +
-      'border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:13px;margin-bottom:14px;';
+    input.style.cssText = 'width:100%;box-sizing:border-box;padding:8px 10px;border-radius:var(--radius-m,8px);' +
+      'border:1px solid var(--ml-card-border,#334155);background:var(--ml-input-bg,#0f172a);' +
+      'color:var(--ml-text,#e2e8f0);font-size:13px;margin-bottom:14px;';
     const row = document.createElement('div');
     row.style.cssText = 'text-align:right;';
     const btn = document.createElement('button');
     btn.textContent = '确认';
-    btn.style.cssText = 'padding:7px 18px;border-radius:8px;border:none;background:#38bdf8;' +
-      'color:#0f172a;font-size:13px;cursor:pointer;';
+    btn.style.cssText = 'padding:7px 18px;border-radius:var(--radius-m,8px);border:none;' +
+      'background:var(--ml-grad,linear-gradient(120deg,#38bdf8,#6366f1));' +
+      'color:var(--ml-on-accent,#0f172a);font-size:13px;cursor:pointer;';
     row.appendChild(btn);
     card.appendChild(title); card.appendChild(sub); card.appendChild(input); card.appendChild(row);
     mask.appendChild(card);

@@ -2,6 +2,7 @@
  * MatLens 前端 · sessions.js（会话列表 / 历史消息回放 / 新建/重命名/删除）
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, renderMarkdown, jget, jpost, jput, jdel, S, TOOL_ICON } from './core.js';
+import { confirmDialog, promptDialog } from './dialog.js';
 
 /* 切换并高亮「智能对话」页面（供历史会话选择时直接跳转） */
 export function _gotoChatPage() {
@@ -221,9 +222,18 @@ export function newSession() {
 }
 
 export async function renameSession(id) {
-  const title = prompt('输入新名称：');
-  if (!title) return;
-  const d = await jput('/api/sessions/' + id, { title: title });
+  const title = await promptDialog({
+    title: '重命名会话',
+    message: '名字只影响列表显示，不改动消息内容。',
+    label: '新名称',
+    value: (S.session && S.session.id === id && S.session.title) || '',
+    placeholder: '例如：钙钛矿退火工艺优化',
+    okText: '保存',
+  });
+  if (title == null) return;
+  const trimmed = title.trim();
+  if (!trimmed) return;
+  const d = await jput('/api/sessions/' + id, { title: trimmed });
   if (d && d.ok) {
     if (S.session && S.session.id === id) { S.session.title = title; $id('chat-title').textContent = title; }
     loadSessions(); toast('已重命名', 'ok');
@@ -231,7 +241,13 @@ export async function renameSession(id) {
 }
 
 export async function deleteSession(id) {
-  if (!confirm('删除该会话？消息将不可恢复。')) return;
+  const ok = await confirmDialog({
+    title: '删除这个会话？',
+    message: '该会话的全部消息都会被删除，无法恢复。',
+    okText: '删除',
+    danger: true,
+  });
+  if (!ok) return;
   const d = await jdel('/api/sessions/' + id);
   if (d && d.ok) {
     if (S.session && S.session.id === id) {

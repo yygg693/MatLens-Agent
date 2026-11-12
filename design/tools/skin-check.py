@@ -20,6 +20,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.request
 
@@ -140,6 +141,71 @@ MATERIAL_JS = r"""
     });
   }
   return { ladder, blur, accents, items };
+}
+"""
+
+# ── 2026-11-12 新增：品牌区 / 自有对话框 / 画布底色 三项材质自检 ──────
+# 前三项管"表面件材质"，这三项管"品牌件、浮层、canvas 是否也跟皮肤走"——
+# 之前 canvas 写死深色底、原生弹窗是 OS 灰板、logo 是一张不透明位图，
+# 都属于逃出令牌体系的构件，只查 CSS 表面件查不出来。
+
+BRAND_JS = r"""
+() => {
+  const mark = document.querySelector('.brand-mark');
+  const logo = document.querySelector('.brand-logo');
+  const name = document.querySelector('.brand-name');
+  const pt = document.querySelector('.page-title .pt-display');
+  const cs = (el) => el ? getComputedStyle(el) : null;
+  const nm = cs(name), pm = cs(pt);
+  return {
+    markVisible: !!mark && cs(mark).display !== 'none',
+    markW: mark ? Math.round(mark.getBoundingClientRect().width) : 0,
+    logoHidden: !logo || cs(logo).display === 'none',
+    nameFont: nm ? nm.fontFamily : '',
+    nameSpacing: nm ? nm.letterSpacing : '',
+    displayFaceLoaded: document.fonts.check('19px "MatLens Display"'),
+    ptPadRight: pm ? parseFloat(pm.paddingRight) : null,
+    ptMarginRight: pm ? parseFloat(pm.marginRight) : null,
+  };
+}
+"""
+
+RESOLVE_JS = r"""
+(vars) => {
+  const el = document.createElement('div');
+  el.style.cssText = 'position:absolute;left:-9999px;top:0;width:1px;height:1px';
+  document.body.appendChild(el);
+  const out = {};
+  for (const v of vars) {
+    el.style.backgroundColor = '';
+    el.style.backgroundColor = 'var(' + v + ')';
+    out[v] = getComputedStyle(el).backgroundColor;
+  }
+  el.remove();
+  return out;
+}
+"""
+
+DIALOG_JS = r"""
+async () => {
+  const d = await import('/js/dialog.js');
+  const p = d.confirmDialog({ title: '自检弹窗', message: '材质自检', danger: true });
+  await new Promise(r => setTimeout(r, 260));
+  const card = document.querySelector('.ml-dialog');
+  const mask = document.querySelector('.ml-dialog-mask');
+  if (!card) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return null; }
+  const cs = getComputedStyle(card);
+  const out = {
+    bg: cs.backgroundColor,
+    radius: parseFloat(cs.borderTopLeftRadius),
+    mask: getComputedStyle(mask).backgroundColor,
+    dangerBtn: getComputedStyle(card.querySelector('.mld-btn-danger')).color,
+  };
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await p;
+  await new Promise(r => setTimeout(r, 320));   // 关闭动画 160ms 后才移除 DOM
+  out.cleaned = !document.querySelector('.ml-dialog-mask');
+  return out;
 }
 """
 
@@ -337,6 +403,64 @@ def audit_skin(page, skin, problems, pages_dir):
     bad = [r for r in rows if r["ratio"] < r["need"]]
     for r in bad:
         problems.append(f"{skin}: {r['sel']} 对比度 {r['ratio']} < {r['need']}")
+
+    # 6) 品牌区：矢量标（不是不透明位图）+ 字标不再引用残缺字体 + 渐变字裁切补偿
+    brand = page.evaluate(BRAND_JS)
+    if not brand.get("markVisible") or brand.get("markW", 0) < 26:
+        problems.append(f"{skin}: 品牌区没有内联矢量标（mark={brand})")
+    if not brand.get("logoHidden"):
+        problems.append(f"{skin}: 位图 logo 仍然显示")
+    if "MatLens Display" in (brand.get("nameFont") or ""):
+        problems.append(f"{skin}: 字标仍在用残缺的 MatLens Display 字体")
+    if not brand.get("nameSpacing", "").startswith("-"):
+        problems.append(f"{skin}: 字标字距 {brand.get('nameSpacing')} 不是负值（'matlens' 会读成 mat｜lens）")
+    if brand.get("displayFaceLoaded"):
+        problems.append(f"{skin}: MatLens Display 仍被加载使用（该字体只有 14 个字形）")
+    pr, mr = brand.get("ptPadRight"), brand.get("ptMarginRight")
+    if pr is None or not (0 < pr <= 8) or mr is None or not (-8 <= mr < 0):
+        problems.append(f"{skin}: 页面标题渐变字没有 padding/负 margin 裁切补偿（pad={pr} margin={mr}）")
+
+    # 7) 自有对话框：卡片/遮罩/危险键必须是皮肤令牌解析值
+    dlg = page.evaluate(DIALOG_JS)
+    if not dlg:
+        problems.append(f"{skin}: 自检弹窗没弹出来")
+    else:
+        toks = page.evaluate(RESOLVE_JS, ["--ml-card-solid", "--ml-scrim", "--ml-danger"])
+        if dlg["bg"] != toks["--ml-card-solid"]:
+            problems.append(f"{skin}: 弹窗底色 {dlg['bg']} ≠ --ml-card-solid {toks['--ml-card-solid']}")
+        if dlg["radius"] != ladder[0] and abs(dlg["radius"] - ladder[0]) > 0.6:
+            problems.append(f"{skin}: 弹窗圆角 {dlg['radius']}px 不在阶梯 {ladder}")
+        if dlg["dangerBtn"] != toks["--ml-danger"]:
+            problems.append(f"{skin}: 危险键颜色 {dlg['dangerBtn']} ≠ --ml-danger {toks['--ml-danger']}")
+        if not dlg["cleaned"]:
+            problems.append(f"{skin}: 弹窗关闭后 DOM 没清理")
+
+    # 8) 记忆图谱 canvas 底色必须跟着皮肤走（原先写死深色，浅色皮肤下是一块黑板）
+    #    先关掉第 4 步打开的设置弹窗，否则全屏遮罩会挡住侧栏导航的点击
+    page.evaluate("() => { const b = document.getElementById('stng-close'); if (b) b.click(); }")
+    page.wait_for_timeout(400)
+    page.click('.nav-item[data-page="memory"]')
+    page.wait_for_timeout(1200)
+    page.evaluate("() => { const t = document.querySelector('.mem-tab[data-memview=\"graph\"]'); if (t) t.click(); }")
+    page.wait_for_timeout(1600)
+    try:
+        from PIL import Image, ImageStat
+        shot = page.locator("#vis-graph-canvas").screenshot()
+        tmp = os.path.join(pages_dir, f"{skin}-canvas.png")
+        open(tmp, "wb").write(shot)
+        mean = ImageStat.Stat(Image.open(tmp).convert("RGB")).mean
+        canvas_luma = sum(mean) / 3.0
+        bg_hex = page.evaluate("() => getComputedStyle(document.documentElement).getPropertyValue('--ml-bg').trim()")
+        h = bg_hex.lstrip("#")
+        bg_luma = (int(h[0:2], 16) + int(h[2:4], 16) + int(h[4:6], 16)) / 3.0 if len(h) == 6 else None
+        if bg_luma is None:
+            problems.append(f"{skin}: --ml-bg={bg_hex} 解析失败，无法校验画布底色")
+        elif abs(canvas_luma - bg_luma) > 60:
+            problems.append(f"{skin}: 图谱画布亮度 {canvas_luma:.0f} 与皮肤底色 {bg_luma:.0f} 差 >60（画布没跟皮肤）")
+        print(f"        canvas luma {canvas_luma:.0f} vs bg {bg_luma:.0f} ({bg_hex})")
+    except Exception as e:
+        problems.append(f"{skin}: 图谱画布取色失败 {type(e).__name__}: {str(e)[:80]}")
+
     print(f"[audit] {skin:10s} 阶梯 {ladder} blur {modal['blur']}px "
           f"表面件 {sum(len(v['items']) for v in surfaces.values())} 个，低对比 {len(bad)}")
     page.evaluate("() => { const b = document.getElementById('stng-close'); if (b) b.click(); }")
@@ -361,8 +485,8 @@ def run_audit(pw, problems):
 
 
 def run_lint(problems):
-    """静态检查：皮肤块之外的 CSS 不许再出现写死颜色（除物理高光）。"""
-    import re
+    """静态检查：皮肤块之外的 CSS / JS 不许再出现写死颜色（除物理高光），
+    不许再用原生弹窗，不许让内联演示层复活。"""
     html = os.path.join(ROOT, "prototype", "index.html")
     s = open(html, encoding="utf-8", newline=None).read()
     spans = [(m.start(), s.index('\n}', m.start()) + 2)
@@ -384,7 +508,45 @@ def run_lint(problems):
         problems.append(f"lint: 皮肤块外写死 hex {sorted(set(outlier))[:8]}")
     if rgbs:
         problems.append(f"lint: 皮肤块外 rgb 字面量 {sorted(set(rgbs))[:6]}")
-    print(f"[lint] hex {len(hexes)}（{len(outlier)} 个非纯白）| rgb 字面量 {len(rgbs)}")
+
+    # 静态补充：JS 里的三类"逃出令牌体系"痕迹（2026-11-12 新增）
+    js_dir = os.path.join(ROOT, "prototype", "js")
+    native, canvas_lit = [], []
+    for name in sorted(os.listdir(js_dir)):
+        if not name.endswith(".js"):
+            continue
+        txt = open(os.path.join(js_dir, name), encoding="utf-8").read()
+        # 先把块注释抹成等长空格（保留行号），避免把注释里提到的 alert(1) 当成调用
+        txt = re.sub(r"/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group()), txt, flags=re.S)
+        for i, line in enumerate(txt.splitlines(), 1):
+            code = line.split("//")[0]
+            # ① 原生 confirm/alert/prompt（dialog.js 自己定义同名的三个导出函数，豁免）
+            if name != "dialog.js" and re.search(
+                    r"(?<![\w.])(?:window\.)?(confirm|alert|prompt)\s*\(", code) \
+                    and "Dialog(" not in code:
+                native.append(f"{name}:{i}")
+            # ② canvas 画笔/文字直接吃色值字面量：canvas 读不到 CSS 变量，写死即脱钩
+            if re.search(r"(fillStyle|strokeStyle|shadowColor)\s*=\s*['\"]#", code) \
+                    or re.search(r"addColorStop\([^,]+,\s*['\"]#", code):
+                canvas_lit.append(f"{name}:{i}")
+            elif re.search(r"rgba?\(\s*\d", code) and "var(--" not in code:
+                canvas_lit.append(f"{name}:{i}")
+    if native:
+        problems.append(f"lint: 仍有原生弹窗调用 {native[:8]}")
+    if canvas_lit:
+        problems.append(f"lint: JS 里写死色值 {canvas_lit[:8]}")
+
+    # ③ 内联演示层不许复活：假数据函数 + 硬编码演示文案
+    demo = [m for m in ("simulateConversation", "function renderSessions", "// 演示数据")
+            if m in s]
+    if demo:
+        problems.append(f"lint: index.html 里仍有内联演示层痕迹 {demo}")
+    scripts = len(re.findall(r"<script\b", s))
+    if scripts > 3:
+        problems.append(f"lint: index.html script 标签 {scripts} 个（应只有 3 个模块脚本）")
+
+    print(f"[lint] hex {len(hexes)}（{len(outlier)} 个非纯白）| rgb 字面量 {len(rgbs)} "
+          f"| 原生弹窗 {len(native)} | canvas 写死色 {len(canvas_lit)} | script {scripts} | 演示层痕迹 {len(demo)}")
 
 
 def run_flow(page, problems):
@@ -394,8 +556,11 @@ def run_flow(page, problems):
     page.evaluate("() => localStorage.removeItem('ml-theme')")
     page.reload(wait_until="commit", timeout=20000)
     page.wait_for_timeout(2100)
-    print("[flow] 无本地偏好时取后端 →",
-          page.evaluate("() => document.documentElement.getAttribute('data-skin')"))
+    applied = page.evaluate("() => document.documentElement.getAttribute('data-skin')")
+    print("[flow] 无本地偏好时取后端 →", applied)
+    # 新浏览器（本机没存过偏好）必须用后端 general.theme 种子，否则换设备/清缓存就退回默认皮肤
+    if original and original != "system" and applied != original:
+        problems.append(f"flow: 新浏览器应用皮肤 {applied} ≠ 后端 {original}（后端种子没生效）")
 
     if not open_settings(page, problems, "flow"):
         return

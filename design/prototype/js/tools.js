@@ -18,9 +18,9 @@ export const TOOL_FILTER = { cat: '全部', q: '', onlyAvailable: false };
 let _current = null;          // 当前详情抽屉条目
 let _drawerOpen = false;
 
-/* ── 工具大类配色（与 core.js toolCatColor 协同） ── */
+/* ── 工具大类配色（与 core.js toolCatColor 协同；色值本身已接皮肤令牌） ── */
 function catColor(cat) {
-  return toolCatColor(cat) || '#64748b';
+  return toolCatColor(cat);
 }
 
 function _isGeneral(t) { return !!(t && t.source === 'Agent 核心'); }
@@ -84,7 +84,7 @@ function _syncDrawerHead(t) {
     title.textContent = '工具详情';
     sub.textContent = '';
     icon.textContent = '⚡';
-    icon.style.background = 'rgba(56,189,248,.12)';
+    icon.style.background = 'rgba(var(--ml-sky-rgb),.12)';
     icon.style.color = 'var(--ml-accent)';
     return;
   }

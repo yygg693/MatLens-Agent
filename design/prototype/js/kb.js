@@ -15,6 +15,7 @@
  *  5. 保留并接齐：删库、删单篇、精读抽屉、本地路径批量导入、top_k 可调。
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, jget, jpost, jdel, S } from './core.js';
+import { confirmDialog, promptDialog } from './dialog.js';
 
 /* ── 状态 ──────────────────────────────────────────────── */
 let _docFilter = '';
@@ -149,8 +150,12 @@ export async function loadKb() {
       e.stopPropagation();
       const name = b.dataset.delkb;
       const kb = d.kbs.find(x => x.name === name);
-      if (!confirm('删除知识库「' + (kb ? kb.display_name : name) + '」？\n' +
-          '将一并删除 ' + ((kb && kb.chunks) || 0) + ' 个分块的索引。\n磁盘上的原始文献文件不受影响。')) return;
+      if (!(await confirmDialog({
+        title: '删除知识库「' + (kb ? kb.display_name : name) + '」？',
+        message: '会一并删除 ' + ((kb && kb.chunks) || 0) + ' 个分块的索引。磁盘上的原始文献文件不受影响。',
+        okText: '删除知识库',
+        danger: true,
+      }))) return;
       try {
         const r = await jdel('/api/kb/' + encodeURIComponent(name));
         if (r && r.ok) { toast('知识库已删除', 'ok'); await loadKb(); }
@@ -235,7 +240,12 @@ function _renderDocs(d) {
     row.querySelector('[data-act="del"]').onclick = async () => {
       const doc = _docCache.find(x => String(x.id) === id);
       const nm = doc ? String(doc.source || '').split(/[\\/]/).pop() : id;
-      if (!confirm('从知识库移除「' + nm + '」？\n该文献的 ' + ((doc && doc.chunks) || 0) + ' 个分块索引会被删除，磁盘原文件不受影响。')) return;
+      if (!(await confirmDialog({
+        title: '从知识库移除「' + nm + '」？',
+        message: '这篇文献的 ' + ((doc && doc.chunks) || 0) + ' 个分块索引会被删除，磁盘上的原文件不受影响。',
+        okText: '移除',
+        danger: true,
+      }))) return;
       try {
         const r = await jdel('/api/kb/' + encodeURIComponent(S.kb.name) + '/documents/' + encodeURIComponent(id));
         if (r && r.ok) { toast('已移除 ' + nm + '（移除 ' + r.removed_chunks + ' 个分块）', 'ok'); loadDocs(S.kb.name); loadKb(); }
@@ -300,9 +310,15 @@ export function closeDocReader() {
 /* ── 本地导入 ────────────────────────────────────────── */
 export async function importByPaths() {
   if (!S.kb) { toast('请先选择知识库'); return; }
-  const v = prompt('输入本地文件的绝对路径（多个用逗号分隔）\n' +
-    '例如 D:////MatLens////papers////a.pdf, D:////MatLens////data////b.txt');
-  if (!v || !v.trim()) return;
+  const v = await promptDialog({
+    title: '从本地导入文献',
+    message: '支持 PDF / TXT / Markdown。多个文件用逗号或分号分隔，会依次建索引。',
+    label: '文件绝对路径',
+    placeholder: 'D:\\MatLens\\papers\\a.pdf, D:\\MatLens\\data\\b.txt',
+    hint: '路径要写到文件名，不要只写目录；导入后可在这个知识库里检索。',
+    okText: '开始导入',
+  });
+  if (v == null || !v.trim()) return;
   const paths = v.split(/[,，;；\n]/).map(x => x.trim()).filter(Boolean);
   if (!paths.length) return;
   toast('正在导入 ' + paths.length + ' 个路径…');
@@ -319,9 +335,16 @@ export async function importByPaths() {
 }
 
 export async function createKb() {
-  const name = prompt('知识库名称（中文亦可，内部自动转 slug）：');
-  if (!name) return;
-  const d = await jpost('/api/kb', { name: name });
+  const name = await promptDialog({
+    title: '新建知识库',
+    message: '按课题或项目分库，检索时可以只在一个库里搜。',
+    label: '知识库名称',
+    placeholder: '例如：离子液体粘度文献',
+    hint: '中文名可以直接用，系统会自动生成内部标识。',
+    okText: '创建',
+  });
+  if (name == null || !name.trim()) return;
+  const d = await jpost('/api/kb', { name: name.trim() });
   if (d && d.ok) {
     toast('已创建「' + (d.display_name || d.name) + '」', 'ok');
     if (d.name) { S.kb = { name: d.name, display_name: d.display_name }; }

@@ -18,6 +18,7 @@
  *  - 时间线复用 chat_toolcards 已有的 S.execLog，不重复造数据
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, jget, jdel, S } from './core.js';
+import { confirmDialog } from './dialog.js';
 
 const TABS = ['mem', 'cite', 'files', 'tl'];
 let _active = 'mem';
@@ -251,7 +252,12 @@ export function initRightPanel() {
         const item = del.closest('.rm-item');
         const id = item && item.dataset.id;
         if (!id) { toast('这条记忆没有 ID，无法删除', 'err'); return; }
-        if (!confirm('确定删除这条记忆？')) return;
+        if (!(await confirmDialog({
+        title: '删除这条记忆？',
+        message: '删除后不会再参与后续对话的召回。',
+        okText: '删除',
+        danger: true,
+      }))) return;
         try {
           await jdel('/api/memory/' + encodeURIComponent(id));
           item.style.transition = 'opacity .2s,transform .2s';

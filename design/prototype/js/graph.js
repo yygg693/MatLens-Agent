@@ -2,6 +2,7 @@
  * MatLens 前端 · graph.js（记忆侧栏 / 知识图谱 / 记忆管理页）
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, jget, jpost, jdel } from './core.js';
+import { confirmDialog, alertDialog } from './dialog.js';
 
 /* ── 右侧记忆侧栏 ─────────────────────────────────────── */
 /** 右栏记忆面板（2026-10-15 迁至 chat_right.js 重写版）。
@@ -14,16 +15,22 @@ export async function loadMemory() {
 /* ── 知识图谱（vis-network） ─────────────────────────── */
 
 // 类别 → 节点颜色（任务约定：材料=蓝、方法=绿、性质=橙、参数=灰）
-const NODE_COLORS = {
-  '材料': '#38bdf8',
-  '方法': '#22c55e',
-  '性质': '#f97316',
-  '参数': '#9ca3af',
-  '用户': '#6366f1',
-  '实验': '#2dd4bf',
-  '结论': '#f59e0b',
-  '其他': '#94a3b8',
+// 类别 → 节点颜色。2026-11-12：从写死 hex 改为读皮肤令牌 —— 原先 8 个固定色
+// 让记忆图谱在 5 套浅色皮肤里仍然是一块深蓝底 + 冷色节点，材质完全不统一。
+const CAT_TOKENS = {
+  '材料': ['--ml-indigo', '#818cf8'],
+  '方法': ['--ml-teal', '#34d399'],
+  '性质': ['--ml-warn', '#fbbf24'],
+  '参数': ['--ml-text-dim', '#9ca3af'],
+  '用户': ['--ml-sky', '#38bdf8'],
+  '实验': ['--ml-teal', '#2dd4bf'],
+  '结论': ['--ml-cyan', '#22d3ee'],
+  '其他': ['--ml-text-faint', '#94a3b8'],
 };
+function _catColor(cat) {
+  const t = CAT_TOKENS[cat] || CAT_TOKENS['其他'];
+  return _cv(t[0], t[1]);
+}
 
 let _rawGraph = null;       // 最近一次 /api/graph 响应
 let _graphFetchAt = 0;      // 上次拉取时刻（8 秒内复用，避免启动和切视图各拉一次）
@@ -40,14 +47,15 @@ let _g3 = null;             // 3D 渲染器状态（懒初始化）
 
 // 分类 → 脑区。区中心用斐波那契球面算，布局是决定论的（刷新不变）。
 const BRAIN_REGIONS = [
-  { key: '用户', name: '前额叶 · 身份', color: '#38bdf8' },
-  { key: '方法', name: '顶叶 · 方法', color: '#34d399' },
-  { key: '材料', name: '颞叶 · 实体', color: '#818cf8' },
-  { key: '性质', name: '枕叶 · 属性', color: '#fbbf24' },
-  { key: '结论', name: '额叶回 · 判断', color: '#f472b6' },
-  { key: '参数', name: '顶叶沟 · 数值', color: '#22d3ee' },
-  { key: '其他', name: '联合皮层 · 待归类', color: '#94a3b8' },
+  { key: '用户', name: '前额叶 · 身份', token: ['--ml-sky', '#38bdf8'] },
+  { key: '方法', name: '顶叶 · 方法', token: ['--ml-teal', '#34d399'] },
+  { key: '材料', name: '颞叶 · 实体', token: ['--ml-indigo', '#818cf8'] },
+  { key: '性质', name: '枕叶 · 属性', token: ['--ml-warn', '#fbbf24'] },
+  { key: '结论', name: '额叶回 · 判断', token: ['--ml-cyan', '#22d3ee'] },
+  { key: '参数', name: '顶叶沟 · 数值', token: ['--ml-text-dim', '#22d3ee'] },
+  { key: '其他', name: '联合皮层 · 待归类', token: ['--ml-text-faint', '#94a3b8'] },
 ];
+function _regionColor(r) { return _cv(r.token[0], r.token[1]); }
 
 /** 斐波那契球面：n 个近似均匀分布的单位向量。 */
 function _fibSphere(n) {
@@ -118,7 +126,7 @@ function _layoutBrain(nodes, edges) {
         id: String(n.id),
         label: String(n.label || n.id),
         cat: region.key,
-        color: n.color || region.color,
+        color: n.color || _regionColor(region),
         x: ux * rad, y: uy * rad, z: uz * rad,
         deg: 0,
         sx: 0, sy: 0, sr: 0, sz: 0,   // 每帧投影结果
@@ -267,7 +275,7 @@ function _renderDetailPanel(nodeId) {
   const node = nodes.find(n => String(n.id) === String(nodeId));
   if (!node) return;
   const cat = node.category || '其他';
-  const color = NODE_COLORS[cat] || NODE_COLORS['其他'];
+  const color = _catColor(cat);
   // 关联边
   const rel = edges.filter(e => String(e.source) === String(nodeId) || String(e.target) === String(nodeId));
   const relHtml = rel.map(e => {
@@ -293,7 +301,7 @@ function _renderDetailPanel(nodeId) {
     c => String(c.a) === String(nodeId) || String(c.b) === String(nodeId));
   const candHtml = cands.length
     ? '<div style="margin:10px 0 8px;padding-top:9px;border-top:1px dashed var(--ml-border)">' +
-      '<div style="font-size:11.5px;color:#cbd5e1;margin-bottom:5px">可能指同一个实体</div>' +
+      '<div style="font-size:11.5px;color:var(--ml-text-dim);margin-bottom:5px">可能指同一个实体</div>' +
       cands.map(c => {
         const other = String(c.a) === String(nodeId) ? c.b_label : c.a_label;
         return '<div style="display:flex;align-items:center;gap:7px;padding:3px 0">' +
@@ -302,7 +310,7 @@ function _renderDetailPanel(nodeId) {
           ' <span style="color:var(--ml-text-faint)">· ' + esc(c.reason || '') + '</span></span>' +
           '<button data-g3-merge="' + esc(other) + '" style="flex:none;padding:3px 7px;' +
           'border-radius:6px;border:1px solid rgba(var(--ml-sky-rgb),0.45);background:rgba(var(--ml-sky-rgb),0.12);' +
-          'color:#7dd3fc;font-size:11px;cursor:pointer;font-family:inherit">合并到此</button></div>';
+          'color:var(--ml-cyan);font-size:11px;cursor:pointer;font-family:inherit">合并到此</button></div>';
       }).join('') +
       '<div style="font-size:10.5px;color:var(--ml-text-faint);line-height:1.6;margin-top:3px">' +
       '合并会写进本机配置，删掉对应条目就能撤销。</div></div>'
@@ -310,7 +318,7 @@ function _renderDetailPanel(nodeId) {
 
   panel.innerHTML =
     '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">' +
-    '<button data-g3-back style="background:none;border:0;color:#7dd3fc;font-size:11.5px;cursor:pointer;padding:0">← 全部脑区</button>' +
+    '<button data-g3-back style="background:none;border:0;color:var(--ml-cyan);font-size:11.5px;cursor:pointer;padding:0">← 全部脑区</button>' +
     '</div>' +
     '<div style="font-weight:700;margin-bottom:4px;font-size:14px">' + esc(node.label || node.id) + '</div>' +
     '<div style="font-size:11px;color:var(--ml-text-faint);margin-bottom:10px">' + esc(cat) + ' · ' + rel.length + ' 条关联</div>' +
@@ -363,6 +371,34 @@ function _rgba(hex, a) {
   return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
 }
 
+/* 2026-11-12：canvas 吃不到 CSS 变量，只能读出来用。
+ * 皮肤令牌读一次缓存；换皮肤时（'ml:skinchange'）清空缓存，下一次绘制重新读。 */
+let _cvCache = Object.create(null);
+function _cv(name, fb) {
+  if (name in _cvCache) return _cvCache[name];
+  let v = '';
+  try { v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); } catch (e) { /* 无 DOM 走默认 */ }
+  _cvCache[name] = v || fb || '';
+  return _cvCache[name];
+}
+/** 皮肤令牌里的 rgb 三元组（如 56,189,248）→ rgba()，用于半透明描边。 */
+function _rgbaT(name, fbRgb, a) {
+  return 'rgba(' + _cv(name, fbRgb) + ',' + a + ')';
+}
+/** hex ↔ [r,g,b]，用于按皮肤底色算画布渐变的明暗。 */
+function _rgbTriple(hex) {
+  const h = String(hex || '#0a0e1a').replace('#', '');
+  const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+  const n = parseInt(full.length >= 6 ? full.slice(0, 6) : full, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+/** 朝白（amt>0）或朝黑（amt<0）混色，返回 hex。 */
+function _mixHex(hex, amt) {
+  const [r, g, b] = _rgbTriple(hex);
+  const f = v => Math.max(0, Math.min(255, Math.round(amt >= 0 ? v + (255 - v) * amt : v * (1 + amt))));
+  return '#' + [f(r), f(g), f(b)].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+
 /** 主题强调色（canvas 不能吃 CSS 变量，只能读出来转 rgba）。
  *  缓存一份，换皮肤时由 'ml:skinchange' 事件清掉。 */
 let _themeSkyCache = null;
@@ -375,19 +411,31 @@ function _themeSky() {
   return _themeSkyCache || '#38bdf8';
 }
 if (typeof window !== 'undefined') {
-  window.addEventListener('ml:skinchange', () => { _themeSkyCache = null; });
+  window.addEventListener('ml:skinchange', () => {
+    _themeSkyCache = null;
+    _cvCache = Object.create(null);        // 令牌缓存跟着皮肤一起失效
+    if (_g3) {                             // 神经元 sprite 是把颜色烤进离屏画布的，
+      _g3.sprites = {};                    // 换皮肤必须重新烤一遍，否则节点还是旧皮肤的颜色
+      _g3.spritesDirty = true;
+      try { _g3.paint(); } catch (e) { /* 画布未就绪 */ }
+    }
+  });
 }
 
 /** 预烘一张神经元光点，渲染时只做 drawImage——比每帧建渐变便宜一个量级。 */
 function _makeNeuronSprite(color) {
+  // 光点核心跟着皮肤底色走：深色皮肤用偏白的高光核心（有"发光"感），
+  // 浅色皮肤改成淡彩核心 + 本色外圈，否则白核心贴在浅底上就成一团白雾。
+  const light = _rgbTriple(_cv('--ml-bg', '#0a0e1a')).reduce((a, v) => a + v, 0) / 3 > 140;
+  const core = light ? _mixHex(color, 0.72) : '#ffffff';
   const S = 96;
   const c = document.createElement('canvas');
   c.width = S; c.height = S;
   const g = c.getContext('2d');
   const rg = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-  rg.addColorStop(0, 'rgba(255,255,255,0.98)');
+  rg.addColorStop(0, _rgba(core, light ? 0.92 : 0.98));
   rg.addColorStop(0.14, _rgba(color, 0.98));
-  rg.addColorStop(0.36, _rgba(color, 0.42));
+  rg.addColorStop(0.36, _rgba(color, light ? 0.34 : 0.42));
   rg.addColorStop(0.62, _rgba(color, 0.12));
   rg.addColorStop(1, _rgba(color, 0));
   g.fillStyle = rg;
@@ -402,13 +450,14 @@ function _renderLegend(panel, d) {
     const k = String(n.category || '其他');
     counts[k] = (counts[k] || 0) + 1;
   });
-  const rows = BRAIN_REGIONS.filter(r => counts[r.key]).map(r =>
-    '<div style="display:flex;align-items:center;gap:9px;padding:5px 0;font-size:12px">' +
-    '<span style="width:8px;height:8px;border-radius:50%;flex:none;background:' + r.color +
-    ';box-shadow:0 0 9px ' + r.color + '99"></span>' +
-    '<span style="flex:1;color:#cbd5e1">' + esc(r.name) + '</span>' +
-    '<span style="color:#94a3b8;font-variant-numeric:tabular-nums">' + counts[r.key] + '</span></div>'
-  ).join('');
+  const rows = BRAIN_REGIONS.filter(r => counts[r.key]).map(r => {
+    const rc = _regionColor(r);
+    return '<div style="display:flex;align-items:center;gap:9px;padding:5px 0;font-size:12px">' +
+    '<span style="width:8px;height:8px;border-radius:50%;flex:none;background:' + rc +
+    ';box-shadow:0 0 9px ' + rc + '99"></span>' +
+    '<span style="flex:1;color:var(--ml-text-dim)">' + esc(r.name) + '</span>' +
+    '<span style="color:var(--ml-text-faint);font-variant-numeric:tabular-nums">' + counts[r.key] + '</span></div>';
+  }).join('');
 
   // 结构诊断：度数分布是判断这份记忆结构健不健康最便宜的指标。
   // 孤立实体说明抽出来没连上（噪音，或抽取漏了关系）；单点支配的枢纽会把
@@ -447,8 +496,8 @@ function _renderLegend(panel, d) {
   const diagRow = (k, v, hint) =>
     '<div style="padding:6px 0;font-size:12px">' +
     '<div style="display:flex;gap:8px;align-items:baseline">' +
-    '<span style="color:#cbd5e1">' + k + '</span>' +
-    '<span style="margin-left:auto;color:#e2e8f0;font-variant-numeric:tabular-nums">' + v + '</span></div>' +
+    '<span style="color:var(--ml-text-dim)">' + k + '</span>' +
+    '<span style="margin-left:auto;color:var(--ml-text);font-variant-numeric:tabular-nums">' + v + '</span></div>' +
     (hint ? '<div style="font-size:10.5px;color:var(--ml-text-faint);line-height:1.5;margin-top:2px">' + hint + '</div>' : '') +
     '</div>';
 
@@ -460,7 +509,7 @@ function _renderLegend(panel, d) {
         'cursor:pointer;border-radius:7px;font-family:inherit;' +
         'border:1px solid ' + (on ? 'rgba(var(--ml-sky-rgb),0.6)' : 'var(--ml-border)') + ';' +
         'background:' + (on ? 'rgba(var(--ml-sky-rgb),0.14)' : 'transparent') + ';' +
-        'color:' + (on ? '#7dd3fc' : 'var(--ml-text-dim)') + '">' + name + '</button>';
+        'color:' + (on ? 'var(--ml-cyan)' : 'var(--ml-text-dim)') + '">' + name + '</button>';
     }).join('') + '</div>';
 
   panel.innerHTML =
@@ -574,8 +623,9 @@ function _mountBrain(box, d, sig, prev) {
     fresh, freshUntil: performance.now() + 7000,
   };
   _g3 = st;
-  BRAIN_REGIONS.forEach(r => { st.sprites[r.key] = _makeNeuronSprite(r.color); });
-  st.sprites._ = _makeNeuronSprite('#94a3b8');
+  BRAIN_REGIONS.forEach(r => { st.sprites[r.key] = _makeNeuronSprite(_regionColor(r)); });
+  st.sprites._ = _makeNeuronSprite(_catColor('其他'));
+  st.spritesDirty = false;
   // 度数、邻接表都从"当前这套边"推出来：换视图就是换一套边，这些必须跟着重算
   _applyEdges(st, st.mode);
 
@@ -726,7 +776,7 @@ function _mountBrain(box, d, sig, prev) {
   // 悬浮操作条
   const statusEl = document.createElement('div');
   statusEl.style.cssText = 'position:absolute;left:12px;bottom:44px;z-index:3;font-size:11px;' +
-    'color:rgba(226,232,240,0.75);pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,0.85);' +
+    'color:var(--ml-text-dim);pointer-events:none;' +
     'max-width:calc(100% - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
   box.appendChild(statusEl);
   st.statusEl = statusEl;
@@ -759,6 +809,13 @@ function _mountBrain(box, d, sig, prev) {
 }
 
 function _drawBrain(st, now) {
+  // 换皮肤后 sprite（颜色烤进离屏画布）必须重烤，否则节点还留着上一套皮肤的色
+  if (st.spritesDirty || !st.sprites || !st.sprites._) {
+    st.sprites = {};
+    BRAIN_REGIONS.forEach(r => { st.sprites[r.key] = _makeNeuronSprite(_regionColor(r)); });
+    st.sprites._ = _makeNeuronSprite(_catColor('其他'));
+    st.spritesDirty = false;
+  }
   const ctx = st.ctx, W = st.W, H = st.H;
   const cx = W / 2, cyc = H / 2;
   const scale = Math.min(W, H) * 0.44;
@@ -783,17 +840,20 @@ function _drawBrain(st, now) {
     return tmp;
   };
 
-  // 背景
+  // 背景：按皮肤底色算 —— 深色皮肤中心提亮、边缘压暗；浅色皮肤中心近白、边缘略微压深。
+  // 这样 16 套皮肤的图谱底都是"这套皮肤自己的材质"，不会再是一块深蓝黑板。
+  const bgHex = _cv('--ml-bg', '#0a0e1a');
+  const bgLight = _rgbTriple(bgHex).reduce((a, v) => a + v, 0) / 3 > 140;
   const bg = ctx.createRadialGradient(cx, cyc * 0.95, 0, cx, cyc, Math.max(W, H) * 0.65);
-  bg.addColorStop(0, 'rgba(24,36,60,0.96)');
-  bg.addColorStop(0.55, 'rgba(11,17,30,0.94)');
-  bg.addColorStop(1, 'rgba(5,8,15,0.97)');
+  bg.addColorStop(0, _rgba(_mixHex(bgHex, 0.16), 0.97));
+  bg.addColorStop(0.55, _rgba(_mixHex(bgHex, 0.04), 0.95));
+  bg.addColorStop(1, _rgba(_mixHex(bgHex, -0.10), 0.97));
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
   // 脑壳经纬（给体积感，收敛格数以控成本）
   ctx.lineWidth = 1;
-  ctx.strokeStyle = 'rgba(120,160,220,0.09)';
+  ctx.strokeStyle = _rgbaT('--ml-sky-rgb', '56,189,248', 0.09);
   for (let i = 0; i < 8; i++) {
     const lon = (i / 8) * Math.PI * 2;
     ctx.beginPath();
@@ -849,7 +909,7 @@ function _drawBrain(st, now) {
     if (st.pathEdges) {
       // 有路径时其余边一律压到几乎看不见：这条链路本身才是要看的东西
       if (onPath) { alpha = 1; width = 2.6; color = _rgba(_themeSky(), 0.95); }
-      else { alpha = 0.045; width = 0.7; color = 'rgba(120,150,190,0.6)'; }
+      else { alpha = 0.045; width = 0.7; color = _rgbaT('--ml-sky-rgb', '56,189,248', 0.6); }
     } else if (e.cooc) {
       // 共现边按同框次数加权：被一起讨论得越多，线越实
       const wgt = Math.min(1, (e.w || 1) / 5);
@@ -860,19 +920,19 @@ function _drawBrain(st, now) {
       // 这条不是模型抽出来的关系，只是"两个实体在同一条记忆里出现过"。
       // 分批抽取把图切成了几块，靠它补桥；用虚线和琥珀色明示来源不同。
       dashed = true;
-      if (dimmed) { alpha = 0.03; width = 0.7; color = 'rgba(120,150,190,0.5)'; }
-      else if (active) { alpha = 0.75; width = 1.6; color = 'rgba(251,191,36,0.95)'; }
-      else { alpha = 0.28; width = 1.0; color = 'rgba(251,191,36,0.8)'; }
+      if (dimmed) { alpha = 0.03; width = 0.7; color = _rgbaT('--ml-sky-rgb', '56,189,248', 0.5); }
+      else if (active) { alpha = 0.75; width = 1.6; color = _rgbaT('--ml-warn-rgb', '251,191,36', 0.95); }
+      else { alpha = 0.28; width = 1.0; color = _rgbaT('--ml-warn-rgb', '251,191,36', 0.8); }
     } else if (active) {
-      alpha = 0.92; width = 1.9; color = _rgba(B.color || '#38bdf8', 0.9);
+      alpha = 0.92; width = 1.9; color = _rgba(B.color || _themeSky(), 0.9);
     } else if (dimmed) {
-      alpha = 0.05; width = 0.8; color = 'rgba(120,150,190,0.5)';
+      alpha = 0.05; width = 0.8; color = _rgbaT('--ml-sky-rgb', '56,189,248', 0.5);
     } else {
       const near = Math.max(0, Math.min(1, ((A.sz + cz) / 2 + 1) / 2));
       alpha = 0.10 + 0.20 * near; width = 0.8 + 0.7 * near;
-      color = 'rgba(130,170,220,0.9)';
+      color = _rgbaT('--ml-sky-rgb', '56,189,248', 0.9);
     }
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = bgLight ? Math.min(1, alpha * 1.5) : alpha;   // 浅色底上细线要加深才看得见
     ctx.strokeStyle = color;
     ctx.lineWidth = width * (A.per + B.per) / 2 * 1.35;
     if (dashed) ctx.setLineDash([3, 3.4]);
@@ -891,7 +951,7 @@ function _drawBrain(st, now) {
       const py = mt * mt * A.sy + 2 * mt * t1 * cpy + t1 * t1 * B.sy;
       ctx.beginPath();
       ctx.arc(px, py, 2.2, 0, Math.PI * 2);
-      ctx.fillStyle = _rgba(B.color || '#38bdf8', 0.85);
+      ctx.fillStyle = _rgba(B.color || _themeSky(), 0.85);
       ctx.fill();
     }
   }
@@ -937,7 +997,7 @@ function _drawBrain(st, now) {
       ctx.beginPath();
       ctx.arc(n.sx, n.sy, n.sr * 1.2, 0, Math.PI * 2);
       ctx.setLineDash([2.5, 3.5]);
-      ctx.strokeStyle = _rgba('#94a3b8', 0.85);
+      ctx.strokeStyle = _rgba(_cv('--ml-text-faint', '#94a3b8'), 0.85);
       ctx.lineWidth = 1.1;
       ctx.stroke();
       ctx.setLineDash([]);
@@ -970,9 +1030,11 @@ function _drawBrain(st, now) {
     ctx.font = '600 13px ui-sans-serif, system-ui, "Segoe UI", "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.lineWidth = 3.5;
-    ctx.strokeStyle = 'rgba(4,8,16,0.92)';
+    // 描边光晕和字色都跟皮肤走：深色皮肤用底色压暗当描边、字用 --ml-text；
+    // 浅色皮肤如果还写死深色描边，字会糊成一团黑边
+    ctx.strokeStyle = _rgba(_mixHex(bgHex, bgLight ? 0.55 : -0.45), 0.92);
     ctx.strokeText(ln.label, ln.sx, ty);
-    ctx.fillStyle = '#eaf2ff';
+    ctx.fillStyle = _cv('--ml-text', '#eaf2ff');
     ctx.fillText(ln.label, ln.sx, ty);
     ctx.textAlign = 'start';
   }
@@ -1063,8 +1125,13 @@ let _memEditingId = null;
 const MEM_FETCH_LIMIT = 200; // 浏览态一次拉取的条数（后端上限 200）
 
 const CAT_ORDER = ['用户', '实验', '材料', '结论', '其他'];
+// 记忆分类色同样走皮肤令牌（见文件顶部 CAT_TOKENS），这里是分类名到令牌的别名表
 const CAT_COLORS = {
-  用户: '#38bdf8', 实验: '#34d399', 材料: '#818cf8', 结论: '#fbbf24', 其他: '#94a3b8',
+  get 用户() { return _catColor('用户'); },
+  get 实验() { return _catColor('实验'); },
+  get 材料() { return _catColor('材料'); },
+  get 结论() { return _catColor('结论'); },
+  get 其他() { return _catColor('其他'); },
 };
 /** source_type → 人话。与 dashboard 的 MemoryPage 保持同一套语义。 */
 const SOURCE_LABELS = {
@@ -1388,9 +1455,15 @@ function renderOverview() {
     };
   });
   box.querySelectorAll('.mc-gov-item').forEach(el => {
-    el.onclick = () => {
+    el.onclick = async () => {
       if (el.dataset.gov === 'dup') {
-        if (!_memDupGroups.length) { alert('当前没有检测到疑似重复的记忆。'); return; }
+        if (!_memDupGroups.length) {
+          await alertDialog({
+            title: '没有疑似重复',
+            message: '当前记忆库里没有相似度够高的重复条目，所以这一栏是空的。',
+          });
+          return;
+        }
         _memView = 'dup';
       } else if (el.dataset.gov === 'superseded') {
         _memView = 'superseded';
@@ -1507,7 +1580,7 @@ function renderDetail() {
       ? '<button class="btn btn-ghost" id="mem-detail-restore">撤销合并</button>'
       : (simOthers.length ? '<button class="btn btn-ghost" id="mem-detail-merge">合并其余 ' + simOthers.length + ' 条</button>' : '')) +
     '<button class="btn btn-ghost" id="mem-detail-edit">编辑</button>' +
-    '<button class="btn btn-ghost" id="mem-detail-del" style="color:#ef4444">删除</button>' +
+    '<button class="btn btn-ghost" id="mem-detail-del" style="color:var(--ml-danger)">删除</button>' +
     '</div>';
 
   const eb = document.getElementById('mem-detail-edit');
@@ -1524,13 +1597,19 @@ function renderDetail() {
 }
 
 async function deleteMemory(id) {
-  if (!confirm('确定删除这条记忆？删除后不可恢复。')) return;
+  const ok = await confirmDialog({
+    title: '删除这条记忆？',
+    message: '删除后不会再参与后续对话的召回，也无法恢复。',
+    okText: '删除',
+    danger: true,
+  });
+  if (!ok) return;
   try {
     await fetch('/api/memory/' + encodeURIComponent(id), { method: 'DELETE' });
     if (_memSelected === id) _memSelected = null;
     await loadMemories();
   } catch (e) {
-    alert('删除失败：' + e.message);
+    await alertDialog({ title: '删除失败', message: (e && e.message) || String(e) });
   }
 }
 
@@ -1550,9 +1629,13 @@ async function mergeGroup(keepId) {
   const g = _memDupGroups.find(x => x.ids.indexOf(String(keepId)) >= 0);
   if (!g || g.ids.length < 2) return;
   const keep = g.items.find(m => String(m.id) === String(keepId)) || _richestOf(g.items);
-  if (!confirm('把这组 ' + g.ids.length + ' 条合并为 1 条？\n\n保留：' +
-      String(keep.memory || '').slice(0, 80) + '\n\n其余 ' + (g.ids.length - 1) +
-      ' 条标记为已合并（不删除，可随时撤销）。')) return;
+  const ok = await confirmDialog({
+    title: '把这 ' + g.ids.length + ' 条合并为 1 条？',
+    message: '保留：' + String(keep.memory || '').slice(0, 80) +
+      '\n\n其余 ' + (g.ids.length - 1) + ' 条只标记为已合并（不删除，可随时撤销）。',
+    okText: '合并',
+  });
+  if (!ok) return;
   try {
     const r = await fetch('/api/memory/merge', {
       method: 'POST',
@@ -1568,7 +1651,7 @@ async function mergeGroup(keepId) {
     if (!r.ok) throw new Error(d.detail || '合并失败');
     await loadMemories();
   } catch (e) {
-    alert('合并失败：' + e.message);
+    await alertDialog({ title: '合并失败', message: (e && e.message) || String(e) });
   }
 }
 
@@ -1583,7 +1666,7 @@ async function restoreMemory(ids) {
     if (!r.ok) throw new Error('撤销失败');
     await loadMemories();
   } catch (e) {
-    alert('撤销失败：' + e.message);
+    await alertDialog({ title: '撤销失败', message: (e && e.message) || String(e) });
   }
 }
 
@@ -1654,7 +1737,10 @@ export function bindMemoryUI() {
       closeMemModal();
       loadMemories();
     } catch (e) {
-      alert((editingId ? '保存修改失败：' : '添加失败：') + e.message);
+      await alertDialog({
+        title: editingId ? '保存修改失败' : '添加失败',
+        message: (e && e.message) || String(e),
+      });
     } finally {
       saveBtn.disabled = false;
     }

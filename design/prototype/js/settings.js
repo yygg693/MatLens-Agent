@@ -6,6 +6,7 @@
  *             点「编辑」就地展开（API key 小眼睛 / base_url / 模型目录）
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, jget, jpost, jput, jgetSilent } from './core.js';
+import { confirmDialog } from './dialog.js';
 import {
   SKINS, applyThemePreference, normalizePreference, onSystemSchemeChange, readPreference,
 } from './themes.js';
@@ -250,7 +251,7 @@ function editorCardHtml(p, label, configured) {
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>' +
           '</button>' +
         '</div>' +
-        '<div id="ed-model-menu" style="display:none;position:relative;margin-top:4px;max-height:180px;overflow-y:auto;background:rgba(20,22,28,.95);border:1px solid rgba(255,255,255,.1);border-radius:10px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 8px 24px rgba(0,0,0,.3)"></div>' +
+        '<div id="ed-model-menu" style="display:none;position:relative;margin-top:4px;max-height:180px;overflow-y:auto;background:var(--ml-card-solid);border:1px solid var(--ml-card-border);border-radius:var(--radius-m);backdrop-filter:blur(var(--ml-glass-blur));-webkit-backdrop-filter:blur(var(--ml-glass-blur));box-shadow:var(--ml-shadow)"></div>' +
         '<div class="stng-fhint">点下载图标实时拉取模型，点列表项选中</div>' +
       '</div>' +
       '<div class="stng-divider"></div>' +
@@ -353,10 +354,10 @@ function bindEditor(p) {
     if (!ids.length) { menu.innerHTML = '<div style="padding:10px 14px;color:var(--ml-text-faint);font-size:12.5px">点下载图标从 API 拉取模型</div>'; return; }
     menu.innerHTML = ids.map(id => {
       const name = live[id] || id;
-      return '<div class="stng-menu-item" data-id="' + esc(id) + '" data-name="' + esc(name) + '" style="padding:9px 14px;cursor:pointer;font-size:13px;color:' + (id === cur ? 'var(--ml-sky)' : 'var(--ml-text)') + ';border-bottom:1px solid rgba(255,255,255,.04)">' + esc(name) + (id === cur ? ' ✓' : '') + '</div>';
+      return '<div class="stng-menu-item" data-id="' + esc(id) + '" data-name="' + esc(name) + '" style="padding:9px 14px;cursor:pointer;font-size:13px;color:' + (id === cur ? 'var(--ml-sky)' : 'var(--ml-text)') + ';border-bottom:1px solid var(--ml-card-border)">' + esc(name) + (id === cur ? ' ✓' : '') + '</div>';
     }).join('');
     menu.querySelectorAll('.stng-menu-item').forEach(item => {
-      item.addEventListener('mouseenter', () => item.style.background = 'rgba(56,189,248,.1)');
+      item.addEventListener('mouseenter', () => item.style.background = 'rgba(var(--ml-sky-rgb),.1)');
       item.addEventListener('mouseleave', () => item.style.background = 'transparent');
       item.addEventListener('click', () => {
         if (modelInput) modelInput.value = item.dataset.name;
@@ -723,14 +724,26 @@ export async function loadSettings() {
   });
   const btnClearSess = $id('about-clear-sessions');
   if (btnClearSess) btnClearSess.addEventListener('click', async () => {
-    if (!confirm('确定清空所有会话历史？记忆不受影响。')) return;
+    const ok = await confirmDialog({
+      title: '清空全部会话历史？',
+      message: '所有会话与消息都会被清空，记忆库不受影响。',
+      okText: '清空会话',
+      danger: true,
+    });
+    if (!ok) return;
     const r = await jpost('/api/sessions/clear', {});
     if (r && r.ok) toast('会话历史已清空', 'ok');
     else toast('清空失败或接口未就绪', 'err');
   });
   const btnReset = $id('about-reset');
   if (btnReset) btnReset.addEventListener('click', async () => {
-    if (!confirm('重置全部设置？需重新填写 API Key。')) return;
+    const ok = await confirmDialog({
+      title: '重置全部设置？',
+      message: '模型、密钥、工具与显示偏好都会回到默认值，API Key 需要重新填写。',
+      okText: '重置设置',
+      danger: true,
+    });
+    if (!ok) return;
     const r = await jpost('/api/settings/reset', {});
     if (r && r.ok) { toast('已重置，即将刷新', 'ok'); setTimeout(() => location.reload(), 1200); }
     else toast('重置接口未就绪', 'err');

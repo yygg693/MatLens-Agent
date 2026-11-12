@@ -3,6 +3,7 @@
  * 质量→审稿→导出；含导出 Word / 回流知识库）
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, renderMarkdown, jget, jpost, psCard, S } from './core.js';
+import { confirmDialog } from './dialog.js';
 
 export const PAPER_STAGES = ['topic', 'search', 'outline', 'write', 'quality', 'review', 'export'];
 export const PAPER_LABELS = {
@@ -44,6 +45,7 @@ export async function loadPapers() {
   }
   if (!d.papers.length) {
     el.innerHTML = '<div style="font-size:12px;color:var(--ml-text-faint);padding:14px 10px">还没有课题，点右上角「新建」开始 7 步论文之旅</div>';
+    renderPaperSteps();   // 无课题时步骤条也要落到空态提示，不能留一条空壳
     return;
   }
   el.innerHTML = d.papers.map(p => {
@@ -67,6 +69,9 @@ export async function loadPapers() {
       delPaper(b.dataset.pid, b.dataset.title);
     };
   });
+  // 列表加载完成后同步一次步骤条：没有 curPaper 时它显示空态指引，
+  // 有 curPaper 时按真实 stages 重画（原先内联演示层会在这里塞 7 个假步骤）
+  renderPaperSteps();
 }
 
 export function createPaper() {
@@ -109,7 +114,13 @@ export async function selectPaper(id) {
 export function renderPaperSteps() {
   const el = $id('stepbar');
   if (!el) return;
-  if (!curPaper) { el.innerHTML = ''; return; }
+  if (!curPaper) {
+    // 没选课题时不再留空条：给一句真实指引（原先这里由内联演示层塞 7 个假步骤，
+    // 还硬写死第 4 步 active / 前 3 步 done，会让用户误以为已经有进度）
+    el.innerHTML = '<div class="stepbar-empty">先在左侧选一个课题，这里会显示它的 7 步真实进度'
+      + '<span class="sbe-note">选题 › 检索 › 大纲 › 写作 › 质量巡检 › 审稿 › 导出</span></div>';
+    return;
+  }
   const st = curPaper.stages || {};
   el.innerHTML = PAPER_STAGES.map((s, i) => {
     const stt = (st[s] && st[s].status) || 'pending';
@@ -168,7 +179,7 @@ export function renderPaperPanel() {
     (curStage === 'write' ? _renderDataBlock() : '') +
     '<div style="flex:1;min-height:0;display:flex;flex-direction:column">' +
       '<div style="font-size:12px;color:var(--ml-text-faint);margin-bottom:6px" id="p-gen-label"></div>' +
-      '<div id="p-stream" style="display:none;font-size:13px;line-height:1.7;white-space:pre-wrap;color:var(--ml-text);max-height:45%;overflow-y:auto;background:rgba(255,255,255,.03);border:1px solid var(--ml-card-border);border-radius:10px;padding:12px;margin-bottom:10px"></div>' +
+      '<div id="p-stream" style="display:none;font-size:13px;line-height:1.7;white-space:pre-wrap;color:var(--ml-text);max-height:45%;overflow-y:auto;background:var(--ml-card-deep);border:1px solid var(--ml-card-border);border-radius:var(--radius-l);padding:12px;margin-bottom:10px"></div>' +
       '<div id="p-view" style="' + (_paperMode === 'edit' ? 'display:none' : '') + ';flex:1;min-height:200px;overflow-y:auto;border:1px solid var(--ml-card-border);border-radius:10px;padding:13px;color:var(--ml-text);font-size:13px;line-height:1.75;background:var(--ml-input-bg)">' + (content ? renderMarkdown(content) : '<span style="color:var(--ml-text-faint)">（该步骤暂无内容，点击「▶ 生成」或「保存编辑」开始）</span>') + '</div>' +
       '<textarea id="p-editor" spellcheck="false" style="' + (_paperMode === 'edit' ? '' : 'display:none') + ';flex:1;min-height:200px;background:transparent;border:1px solid var(--ml-card-border);border-radius:10px;padding:13px;color:var(--ml-text);font:13px/1.7 Consolas,Menlo,monospace;resize:none;outline:none">' + esc(content) + '</textarea>' +
     '</div>';
@@ -344,7 +355,7 @@ function _renderDataBlock() {
     const status = (d && d.status) || 'proposed';
     const notes = (d && d.notes) || '';
     const tablesJson = (d && Array.isArray(d.tables) && d.tables.length) ? JSON.stringify(d.tables, null, 2) : '';
-    html += '<div id="p-data-panel" style="border:1px solid var(--ml-card-border);border-radius:10px;padding:12px;margin-bottom:10px;background:rgba(255,255,255,.02)">' +
+    html += '<div id="p-data-panel" style="border:1px solid var(--ml-card-border);border-radius:var(--radius-l);padding:12px;margin-bottom:10px;background:var(--ml-card-deep)">' +
       '<div style="font-size:12.5px;font-weight:700;margin-bottom:8px;color:var(--ml-text)">🧪 实验数据录入' +
         '<span style="font-weight:400;color:var(--ml-text-faint)">　学术诚信：请如实标注「拟议/实测」，AI 不会、也不得编造数据冒充实验结果</span>' +
       '</div>' +
@@ -499,7 +510,13 @@ export async function exportPaper(fmt, force) {
       const msg = '⚠️ 这篇论文尚未达到导出质量标准\n\n'
         + lines.join('\n')
         + '\n\n建议先执行「质量巡检」并按建议修订。';
-      if (!confirm(msg + '\n\n仍要导出吗？')) { toast('已取消导出', 'warn'); return; }
+      const ok = await confirmDialog({
+        title: '还没达到导出质量标准',
+        message: lines.join('\n') + '\n\n建议先跑一次「质量巡检」并按建议修订。仍要导出吗？',
+        okText: '仍然导出',
+        cancelText: '先去修订',
+      });
+      if (!ok) { toast('已取消导出', 'warn'); return; }
       force = true;
     }
   }
@@ -552,7 +569,13 @@ export async function toKb() {
 }
 
 export async function delPaper(id, title) {
-  if (!confirm('删除课题「' + (title || '') + '」？\n该操作不可恢复，将同时删除全部 7 步产物。')) return;
+  const ok = await confirmDialog({
+    title: '删除课题「' + (title || '') + '」？',
+    message: '该课题的 7 步产物（检索结果、大纲、正文、质量报告、审稿意见、导出文件）会一起删除，无法恢复。',
+    okText: '删除课题',
+    danger: true,
+  });
+  if (!ok) return;
   let d = null;
   try {
     const res = await fetch('/api/papers/' + id, { method: 'DELETE' });

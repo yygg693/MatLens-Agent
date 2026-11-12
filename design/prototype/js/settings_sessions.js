@@ -16,6 +16,7 @@
  *      下次开新会话 Agent 自动带上这些背景。
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, jget, jpost, jdel } from './core.js';
+import { confirmDialog } from './dialog.js';
 
 let _distilling = false;
 
@@ -86,7 +87,13 @@ export async function loadArchivedSessions() {
       } catch (err) { toast('恢复失败：' + (err.message || err), 'err'); }
     };
     el.querySelector('[data-act="delete"]').onclick = async () => {
-      if (!confirm('彻底删除该会话？\n消息与归档记录都将不可恢复。')) return;
+      const ok = await confirmDialog({
+        title: '彻底删除这个会话？',
+        message: '消息与归档记录都会被删除，无法恢复。',
+        okText: '彻底删除',
+        danger: true,
+      });
+      if (!ok) return;
       try {
         await jdel('/api/sessions/' + encodeURIComponent(sid));
         toast('已彻底删除', 'ok');

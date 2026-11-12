@@ -46,6 +46,8 @@ import {
   loadExpTemplates, selectExpTpl, generateExp, saveExpRecord,
   viewExpRecord, delExpRecord, loadExpRecords, initViz,
 } from './exp.js';
+// 2026-11-12：壳层交互（原 index.html 内联演示层里真正生效的绑定迁至此）
+import { bindShell, setPage } from './shell.js';
 
 /* ── 右侧辅助栏填充 ────────────────────────────────────── */
 function fillSidePanels() {
@@ -313,6 +315,7 @@ function exposeWindow() {
 
   bindEvents();
   bindChipPanels();
+  bindShell();           // 导航切页 / Enter 发送 / 发送停止按钮 / 会话搜索（2026-11-12 自内联层迁入）
   initInputTools();
   initChatUI();          // 侧栏折叠 / 引导卡 / 状态图标 / 字数提示
   initRightPanel();      // 右栏 tab 切换 + 记忆删除/展开

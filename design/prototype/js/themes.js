@@ -147,6 +147,12 @@ export function resolveSkinId(preference) {
   return pref;
 }
 
+/**
+ * 读取本机保存的偏好。**没存过时返回空串**，不要回落成默认皮肤——
+ * 调用方要区分"用户明确选了深空"和"这台机器还没有偏好"：
+ * 前者不能覆盖，后者应该去取后端 general.theme 作为种子。
+ * 需要可用皮肤 id 时再走 resolveSkinId()。
+ */
 export function readPreference() {
   let raw = '';
   try {
@@ -154,7 +160,9 @@ export function readPreference() {
   } catch (e) {
     raw = '';
   }
-  return normalizePreference(raw);
+  const v = String(raw).trim();
+  if (!v) return '';
+  return normalizePreference(v);
 }
 
 /**

@@ -1,0 +1,101 @@
+/* ═══════════════════════════════════════════════════════════════
+ * MatLens前端 · shell.js  —— 应用壳层交互
+ *
+ * 2026-11-12 新建。来源：index.html 末尾内联脚本被整体删除
+ * （那段是零构建原型期的演示层，含假会话/假记忆/假步骤条，
+ *   且会在启动时用假数据覆盖真实渲染结果）。删除前把其中
+ *   **真正在跑、模块侧没有接管**的绑定迁到这里：
+ *     · 一级导航 .nav-item → 页面切换（原先全站只有内联一份）
+ *     · 输入框 Enter 发送（chat_input.js 只管增高/草稿/历史，
+ *       chat.js 只管 @ 选择器键盘 —— 发送键一直是内联的）
+ *     · #btn-send / #btn-stop 点击
+ *     · 点空白收起 @ 选择器
+ *     · 会话搜索过滤 / 新建会话 / 知识库上传区点击
+ *   其余演示用的假渲染（renderSessions/renderMemories/renderTools/
+ *   renderSteps/simulateConversation）与方法已随演示层一起删除。
+ * ═══════════════════════════════════════════════════════════════ */
+import { $id } from './core.js';
+import { sendMsg, stop } from './chat_sse.js';
+import { newSession } from './sessions.js';
+import { pickUpload } from './kb.js';
+
+/* ── 一级导航：切页（唯一宿主） ─────────────────────────── */
+export function setPage(name) {
+  const page = $id('page-' + name);
+  if (!page) return null;
+  document.querySelectorAll('.nav-item').forEach(n => {
+    const on = n.dataset.page === name;
+    n.classList.toggle('active', on);
+    if (on) n.setAttribute('aria-current', 'page');
+    else n.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  page.classList.add('active');
+  document.dispatchEvent(new CustomEvent('ml:pagechange', { detail: { page: name } }));
+  return page;
+}
+
+/* ── 会话列表过滤 ───────────────────────────────────────── */
+export function filterSessionList(q) {
+  const key = String(q || '').trim().toLowerCase();
+  let shown = 0;
+  document.querySelectorAll('#session-list .session-item').forEach(it => {
+    const title = (it.querySelector('.s-title') || {}).textContent || '';
+    const hit = !key || title.toLowerCase().includes(key);
+    it.style.display = hit ? '' : 'none';
+    if (hit) shown++;
+  });
+  // 分组的日期小标题：组内全被过滤掉时一并收起，避免留下空标题
+  document.querySelectorAll('#session-list .s-group').forEach(g => {
+    let any = false;
+    let n = g.nextElementSibling;
+    while (n && !n.classList.contains('s-group')) {
+      if (n.classList.contains('session-item') && n.style.display !== 'none') any = true;
+      n = n.nextElementSibling;
+    }
+    g.style.display = any ? '' : 'none';
+  });
+  return shown;
+}
+
+/* ── 绑定 ───────────────────────────────────────────────── */
+export function bindShell() {
+  // 1) 导航
+  document.querySelectorAll('.nav-item').forEach(it => {
+    if (!it.dataset.page) return;
+    it.addEventListener('click', () => setPage(it.dataset.page));
+  });
+
+  // 2) 输入框 Enter 发送
+  const inp = $id('input');
+  if (inp) {
+    inp.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.shiftKey) return;
+      if (e.isComposing || e.keyCode === 229) return;   // 中文输入法组字中，别抢
+      if (window.ML && window.ML._tpActive) return;     // @ 选择器打开时由它接管
+      e.preventDefault();
+      sendMsg();
+    });
+  }
+  const send = $id('btn-send');
+  if (send) send.addEventListener('click', () => sendMsg());
+  const stopBtn = $id('btn-stop');
+  if (stopBtn) stopBtn.addEventListener('click', () => stop());
+
+  // 3) 点空白收起 @ 选择器
+  document.addEventListener('click', e => {
+    if (!window.ML || !window.ML._tpActive) return;
+    if (e.target.closest && (e.target.closest('.tool-picker') || e.target.closest('#input'))) return;
+    if (typeof window.ML._hideToolPicker === 'function') window.ML._hideToolPicker();
+  });
+
+  // 4) 会话搜索 / 新建会话
+  const ss = $id('session-search');
+  if (ss) ss.addEventListener('input', () => filterSessionList(ss.value));
+  const nb = $id('btn-new-session');
+  if (nb) nb.addEventListener('click', () => newSession());
+
+  // 5) 知识库上传区：点击走文件选择（拖拽已由 main.js 绑定）
+  const uz = $id('upload-zone');
+  if (uz) uz.addEventListener('click', () => pickUpload());
+}

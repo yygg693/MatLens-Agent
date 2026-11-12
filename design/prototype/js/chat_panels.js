@@ -10,6 +10,7 @@
  * 也不碰输入区——两者留在 chat.js 以免动到流式渲染的关键路径。
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, jget, jpost, jput, jdel, S, TOOL_ICON, friendlyToolArgs } from './core.js';
+import { confirmDialog, promptDialog } from './dialog.js';
 
 /* ── 功能性标签面板：模型 / 上下文 / 审批 / 工作区 ─────── */
 const _chipPanelChip = { 'model-panel': 'chip-model', 'context-panel': 'chip-context', 'approval-panel': 'chip-approval', 'ws-panel': 'chip-ws' };
@@ -373,13 +374,18 @@ export async function loadWsChip() {
   }
 }
 
-/** 工作区选择（浏览器不能直接取本地路径，用 prompt 手动输入绝对路径）。 */
-function _promptWorkspacePath() {
-  const v = window.prompt(
-    '输入工作区的**绝对路径**（Agent 的文件读写与终端都会以它为根）\n' +
-    '例如： D://MatLens//data// 实验数据',
-    'D://');
-  if (!v || !v.trim()) return;
+/** 工作区选择（浏览器不能直接取本地路径，用输入浮层手填绝对路径）。 */
+async function _promptWorkspacePath() {
+  const v = await promptDialog({
+    title: '添加工作区',
+    message: 'Agent 的文件读写与终端都以这个目录为根，选一个放数据的文件夹。',
+    label: '绝对路径',
+    value: 'D:\\',
+    placeholder: 'D:\\MatLens\\data',
+    hint: '要写到具体目录，不能只写盘符；路径不存在时会提示创建失败。',
+    okText: '使用这个目录',
+  });
+  if (v == null || !v.trim()) return;
   addWorkspaceGlobal(v.trim());
 }
 
@@ -463,7 +469,11 @@ export async function renderWsPanel() {
   list.querySelectorAll('[data-delws]').forEach(b => {
     b.onclick = async (e) => {
       e.stopPropagation();
-      if (!confirm('从列表移除该工作区？\n（磁盘目录不会被删除）')) return;
+      if (!(await confirmDialog({
+        title: '从列表移除这个工作区？',
+        message: '只移除列表条目，磁盘上的目录和文件不会被删除。',
+        okText: '移除',
+      }))) return;
       try {
         await jdel('/api/workspaces/' + encodeURIComponent(b.dataset.delws));
         toast('已移除工作区条目');

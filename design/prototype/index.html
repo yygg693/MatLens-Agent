@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MatLens 材料之镜 · Agent 工作台</title>
+<link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
 <style>
 /* ═══════════════════════════════════════════════════════════
    MatLens Design System — 「透镜 + 晶格」
@@ -16,7 +17,16 @@
   src:url("assets/fonts/matlens-display.woff2") format("woff2");
   font-weight:700; font-style:italic; font-display:swap;
 }
-.ml-display{font-family:"MatLens Display","Noto Sans SC","Source Han Sans SC","Microsoft YaHei",sans-serif;font-weight:700;font-style:italic;letter-spacing:.02em}
+/* 注：该 woff2 只有 14 个字形（L M a e n s t 之 得 料 材 看 见 镜），
+   缺小写 m / l 与全部页面标题汉字 —— 仅保留声明、无样式引用；
+   若后续要重启品牌字，先把完整得意黑子集补齐再引用。 */
+/* 品牌字：原 "MatLens Display" 是得意黑的 14 字形子集，连 m、l 和所有页面标题汉字
+   都不在里面 —— 缺字回退导致 "mat｜lens" 字距断裂，页面标题一直是回退字体。
+   2026-11-12 起统一改用可靠系统栈 + 合成斜体，字形一致、不再有缺字缝。
+   渐变文字必须留出斜体溢出量（padding 撑开背景绘制盒 + 负 margin 抵消布局），
+   否则 background-clip:text 会把末字的斜向笔画从右缘切掉（"坊"字被卡的根因）。 */
+.ml-display{font-family:Inter,"Noto Sans SC","Source Han Sans SC","Microsoft YaHei",sans-serif;
+  font-weight:700;font-style:italic;letter-spacing:-.005em}
 
 :root{
   --ml-sky:#38bdf8; --ml-indigo:#6366f1; --ml-teal:#2dd4bf; --ml-cyan:#22d3ee;
@@ -142,9 +152,16 @@ input,textarea,select{font-family:inherit;font-size:13px}
 /* ═══════ 品牌区 ═══════ */
 .brand{display:flex;align-items:center;gap:11px;padding:16px 15px 14px;border-bottom:1px solid var(--ml-card-border);position:relative}
 .brand::after{content:"";position:absolute;left:15px;right:15px;bottom:-1px;height:1px;background:linear-gradient(90deg,var(--ml-sky),transparent 55%,var(--ml-indigo));opacity:.6}
-.brand-logo{width:38px;height:38px;flex-shrink:0}
-.brand-name{font-size:19px;line-height:1.1;background:var(--ml-brand-grad);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 14px rgba(var(--ml-sky-rgb),.25))}
-.brand-sub{font-size:10px;color:var(--ml-text-faint);letter-spacing:.22em;margin-top:2px}
+.brand-text{min-width:0}
+.brand-logo{display:none}
+.brand-mark{width:34px;height:34px;flex-shrink:0;display:block}
+:root[data-mode="dark"] .brand-mark{filter:drop-shadow(0 0 10px rgba(var(--ml-sky-rgb),.30))}
+.brand-name{font-size:18.5px;line-height:1.12;letter-spacing:-.012em;display:inline-block;
+  padding:0 .1em .02em 0;margin-right:-.1em;
+  background:var(--ml-brand-grad);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 14px rgba(var(--ml-sky-rgb),.22))}
+:root[data-mode="light"] .brand-name{filter:none}
+.brand-sub{font-size:10px;color:var(--ml-text-faint);letter-spacing:.14em;margin-top:3px}
 
 /* ═══════ 侧栏 ═══════ */
 #sidebar{width:216px;min-width:216px;background:rgba(var(--ml-panel-rgb),.55);backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);-webkit-backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);border-right:1px solid var(--ml-card-border);display:flex;flex-direction:column}
@@ -528,6 +545,40 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .tc-body{flex:1;overflow-y:auto;padding:12px 16px 18px;display:flex;flex-direction:column;gap:14px}
 .tc-sec-title{font-weight:600;font-size:12.5px;color:var(--ml-sky);display:flex;align-items:center;gap:6px}
 .tc-sec-count{font-size:10.5px;color:var(--ml-text-faint);font-family:var(--mono)}
+/* ── 站内自有对话框（js/dialog.js）：替代原生 confirm/alert/prompt ──
+   原生弹窗不跟随皮肤、还会阻塞主线程；这套浮层走同一套材质令牌，
+   16 套皮肤下都跟页面是一块玻璃，而不是 OS 弹的一块灰板。 */
+.ml-dialog-mask{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;
+  background:var(--ml-scrim);backdrop-filter:blur(var(--ml-glass-blur)) saturate(160%);-webkit-backdrop-filter:blur(var(--ml-glass-blur)) saturate(160%);
+  opacity:0;transition:opacity .16s ease}
+.ml-dialog-mask.show{opacity:1}
+.ml-dialog{width:min(430px,calc(100vw - 40px));padding:20px 22px 18px;
+  background:var(--ml-card-solid);border:1px solid var(--ml-card-border);border-radius:var(--radius-xl);
+  box-shadow:var(--ml-shadow-modal);transform:translateY(6px) scale(.985);opacity:0;
+  transition:transform .18s var(--ml-jelly),opacity .18s ease}
+.ml-dialog-mask.show .ml-dialog{transform:none;opacity:1}
+.ml-dialog.is-danger{border-color:rgba(var(--ml-danger-rgb),.45)}
+.ml-dialog-title{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--ml-text);line-height:1.35}
+.mld-ic{flex:none;width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:800;background:rgba(var(--ml-danger-rgb),.16);color:var(--ml-danger);
+  border:1px solid rgba(var(--ml-danger-rgb),.45)}
+.ml-dialog-msg{margin-top:9px;font-size:13px;line-height:1.7;color:var(--ml-text-dim);white-space:pre-wrap;word-break:break-word}
+.ml-dialog-label{margin-top:14px;font-size:11.5px;color:var(--ml-text-faint);letter-spacing:.02em}
+.ml-dialog-input{width:100%;box-sizing:border-box;margin-top:6px;padding:9px 11px;font-family:inherit;
+  font-size:13px;color:var(--ml-text);background:var(--ml-input-bg);
+  border:1px solid var(--ml-card-border);border-radius:var(--radius-m);outline:none;transition:border-color .15s,box-shadow .15s}
+.ml-dialog-input:focus{border-color:rgba(var(--ml-sky-rgb),.55);box-shadow:0 0 0 3px rgba(var(--ml-sky-rgb),.14)}
+.ml-dialog-hint{margin-top:7px;font-size:11px;color:var(--ml-text-faint);line-height:1.6}
+.ml-dialog-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:18px}
+.mld-btn{font-family:inherit;font-size:12.5px;padding:7px 16px;border-radius:var(--radius-m);cursor:pointer;
+  border:1px solid var(--ml-card-border);background:transparent;color:var(--ml-text-dim);transition:background .15s,color .15s,border-color .15s,transform .12s}
+.mld-btn:hover{background:var(--ml-card);color:var(--ml-text)}
+.mld-btn:active{transform:translateY(1px)}
+.mld-btn-primary{border-color:transparent;background:var(--ml-grad);color:var(--ml-on-accent);font-weight:600}
+.mld-btn-primary:hover{filter:brightness(1.06)}
+.mld-btn-danger{border-color:rgba(var(--ml-danger-rgb),.55);background:rgba(var(--ml-danger-rgb),.14);color:var(--ml-danger);font-weight:600}
+.mld-btn-danger:hover{background:rgba(var(--ml-danger-rgb),.22);color:var(--ml-danger)}
+@media (prefers-reduced-motion:reduce){.ml-dialog,.ml-dialog-mask{transition:none}}
 /* 工具目录条目（2026-10-16 修：此前 .tc-item/.tc-ic/.tc-info 等**完全没有定义**，
    导致弹窗里标题与描述挤成一坨、图标塌成一列字母，看着像坏掉了。
    现在条目是可点击的卡片：hover 提示可点，点开进详情抽屉。 */
@@ -1270,7 +1321,9 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .page-body{flex:1;overflow-y:auto;padding:24px 28px}
 .page-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;gap:14px}
 .page-title{font-size:19px;font-weight:800;display:flex;align-items:center;gap:11px}
-.page-title .pt-display{font-family:"MatLens Display",sans-serif;font-style:italic;background:var(--ml-brand-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.page-title .pt-display{font-family:Inter,"Noto Sans SC","Source Han Sans SC","Microsoft YaHei",sans-serif;font-style:italic;
+  display:inline-block;padding:0 .12em .04em .02em;margin:0 -.12em -.04em -.02em;
+  background:var(--ml-brand-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .page-title svg{width:21px;height:21px;stroke:var(--ml-sky);fill:none;stroke-width:1.7}
 .page-title small{display:block;font-size:12px;color:var(--ml-text-faint);font-weight:400;margin-top:3px}
 
@@ -1349,6 +1402,8 @@ input,textarea,select{font-family:inherit;font-size:13px}
 
 /* 论文工坊 */
 .stepbar{display:flex;align-items:center;background:var(--ml-card);border:1px solid var(--ml-card-border);border-radius:var(--radius-xl);padding:11px 15px;margin-bottom:16px;overflow-x:auto;backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);-webkit-backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);box-shadow:inset 0 1px 0 var(--ml-inset)}
+.stepbar-empty{display:flex;align-items:baseline;gap:10px;font-size:12.5px;color:var(--ml-text-dim);white-space:nowrap}
+.stepbar-empty .sbe-note{font-size:11.5px;color:var(--ml-text-faint);letter-spacing:.02em}
 .step{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ml-text-faint);cursor:pointer;white-space:nowrap;padding:6px 9px;border-radius:var(--radius-m);transition:transform .45s var(--ml-jelly),color .2s,background .2s}
 .step:hover{color:var(--ml-text);background:var(--ml-card-deep)}
 .step:active{transform:scale(.95);transition:transform .1s var(--ml-press)}
@@ -1458,7 +1513,9 @@ input,textarea,select{font-family:inherit;font-size:13px}
 /* 左栏：概览 */
 .mc-overview{display:flex;flex-direction:column;gap:14px;overflow-y:auto;border-right:1px solid var(--ml-card-border);padding-right:13px}
 .mc-ov-hero{padding:14px;border-radius:var(--radius-xl);background:var(--ml-grad-soft);border:1px solid var(--ml-card-border)}
-.mc-ov-hero .n{font-size:27px;font-weight:800;line-height:1.1;font-family:"MatLens Display",sans-serif;font-style:italic;background:var(--ml-brand-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mc-ov-hero .n{font-size:27px;font-weight:800;line-height:1.1;font-family:Inter,"Noto Sans SC","Microsoft YaHei",sans-serif;font-style:italic;
+  display:inline-block;padding:0 .1em .04em 0;margin-right:-.1em;
+  background:var(--ml-brand-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .mc-ov-hero .l{font-size:11.5px;color:var(--ml-text-faint);margin-top:3px}
 .mc-ov-sec>.t{font-size:10.5px;font-weight:700;letter-spacing:.09em;color:var(--ml-text-faint);text-transform:uppercase;margin-bottom:7px}
 .mc-ov-cat{display:flex;flex-direction:column;gap:5px;padding:7px 9px;border-radius:var(--radius-m);cursor:pointer;transition:all .18s}
@@ -1667,7 +1724,7 @@ input,textarea,select{font-family:inherit;font-size:13px}
   #sidebar{width:60px;min-width:60px}
   #sidebar .brand-name,#sidebar .brand-sub,#sidebar .nav-group,#sidebar .nav-item{font-size:0}
   #sidebar .brand{justify-content:center;padding:14px 0}
-  #sidebar .brand img{width:34px;height:34px;margin:0}
+  #sidebar .brand-mark{width:34px;height:34px;margin:0}
   .nav-item{justify-content:center;padding:11px 0;margin:1px 8px}
   .nav-item svg{width:20px;height:20px}
   .nav-item.active::before{left:0;right:auto;top:4px;bottom:4px}
@@ -2051,8 +2108,23 @@ input,textarea,select{font-family:inherit;font-size:13px}
   <!-- ═══════════ 左侧导航 ═══════════ -->
   <aside id="sidebar">
     <div class="brand">
-      <img class="brand-logo" src="assets/img/logo.png" alt="MatLens">
-      <div>
+      <!-- 品牌标：内联 SVG（透明底、随皮肤渐变），原 logo.png 是无 alpha 的深底海报，
+           缩到 38px 就成了"照片贴片"，浅色皮肤下尤其突兀 -->
+      <svg class="brand-mark" viewBox="0 0 44 44" role="img" aria-label="MatLens">
+        <defs>
+          <linearGradient id="ml-brand-mark-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" style="stop-color:var(--ml-sky)"/>
+            <stop offset="1" style="stop-color:var(--ml-indigo)"/>
+          </linearGradient>
+        </defs>
+        <path d="M22 4 L38 13 V31 L22 40 L6 31 V13 Z" fill="none" stroke="url(#ml-brand-mark-grad)"
+              stroke-width="2.3" stroke-linejoin="round" opacity=".92"/>
+        <path d="M14.8 29.6 V19.2 L19.4 23.8 L24 19.2 V29.6" fill="none" stroke="url(#ml-brand-mark-grad)"
+              stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M26.6 19.2 V29.6 H32.4" fill="none" stroke="url(#ml-brand-mark-grad)"
+              stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="brand-text">
         <div class="brand-name ml-display">matlens</div>
         <div class="brand-sub">材料之镜 · AGENT</div>
       </div>
@@ -2811,12 +2883,6 @@ input,textarea,select{font-family:inherit;font-size:13px}
               </div>
               <div id="prov-list"></div>
               <button class="stng-prov-add" id="prov-add">＋ 添加模型提供商</button>
-              <!-- 兼容底部内联脚本的旧引用（已无可见 UI，仅防空指针） -->
-              <select class="hidden-sel" id="provider-select"></select>
-              <select class="hidden-sel" id="model-select"></select>
-              <input type="hidden" id="api-base" value="">
-              <button type="button" id="key-toggle" style="display:none"></button>
-              <div id="row-baseurl" style="display:none"></div>
             </div>
             <!-- 通用 tab -->
             <div class="stng-pane" data-pane="general">
@@ -3209,153 +3275,14 @@ input,textarea,select{font-family:inherit;font-size:13px}
 })();
 
 /* ═══════ 数据 ═══════ */
-const sessions=[
-  {id:1,title:'NCM811 循环衰减分析',time:'10:24',tools:6,active:true,dot:true},
-  {id:2,title:'钙钛矿退火工艺优化',time:'昨天',tools:4,active:false,dot:true},
-  {id:3,title:'ZnO 纳米棒水热合成',time:'08-21',tools:3,active:false,dot:false},
-  {id:4,title:'参考文献格式化整理',time:'08-19',tools:2,active:false,dot:false},
-];
-const memories=[
-  {cat:'用户',catCls:'user',txt:'用户的研究方向是锂电正极材料，专注高镍 NCM811 循环衰减分析。'},
-  {cat:'实验',catCls:'exp',txt:'用户采用水热法合成正极材料前驱体。'},
-  {cat:'材料',catCls:'mat',txt:'钙钛矿 100°C 退火 30 分钟效果最佳。'},
-  {cat:'结论',catCls:'con',txt:'表面相变与过渡金属溶出是主要衰减机制。'},
-  {cat:'Agent',catCls:'agent',txt:'用户习惯被称为「老板」，偏好表格与状态追踪。'},
-  {cat:'Agent',catCls:'agent',txt:'常用 molar_mass 快速计算，论文写作优先 GB/T 7714。'},
-];
-const cites=[{t:'TiO2 Bandgap: A Review',s:'anatase 锐钛矿带隙约 3.2 eV，金红石约 3.0 eV…',sim:'0.87'},{t:'Sol-gel Processing of Oxide Films',s:'溶胶-凝胶法可在低温下制备均匀氧化物薄膜…',sim:'0.72'}];
-const files=[{n:'TiO2_bandgap_review.pdf',s:'1.2MB'},{n:'solgel_processing.txt',s:'18KB'},{n:'NCM811_cycling.csv',s:'240KB'}];
-const timeline=[{n:'molar_mass',t:'79.865 g/mol',s:'ok',d:'0.8s'},{n:'rag_search',t:'3 条命中',s:'ok',d:'1.2s'},{n:'xrd_preprocess',t:'运行中',s:'run',d:'…'}];
-const tools=[
-  {name:'molar_mass',cat:'材料计算',c:'sky',desc:'118 元素原子量表 · 括号/结晶水解析'},
-  {name:'solution_prep',cat:'材料计算',c:'sky',desc:'摩尔浓度/质量浓度/质量分数配制'},
-  {name:'tauc_bandgap',cat:'材料计算',c:'sky',desc:'Tauc plot 直接/间接带隙计算'},
-  {name:'experiment_protocol',cat:'实验辅助',c:'ok',desc:'水热/溶胶凝胶/煅烧/电化学 4 模板'},
-  {name:'chemical_safety',cat:'实验辅助',c:'ok',desc:'12 类危险化学品安全查询'},
-  {name:'lab_notebook_template',cat:'实验辅助',c:'ok',desc:'实验记录模板生成'},
-  {name:'xrd_preprocess',cat:'数据处理',c:'indigo',desc:'背景扣除/SG 平滑/峰识别'},
-  {name:'data_normalize',cat:'数据处理',c:'indigo',desc:'4 种归一化方式'},
-  {name:'citation_format',cat:'写作',c:'warn',desc:'GB/T 7714 / IEEE / APA'},
-  {name:'experiment_writing',cat:'写作',c:'warn',desc:'实验方法章节写作'},
-  {name:'browser',cat:'浏览器',c:'teal',desc:'网页导航/点击/截图/抓取'},
-  {name:'rag_search',cat:'知识库',c:'sky',desc:'语义检索文献并带来源'},
-];
-const steps=['选题','检索','大纲','写作','质量巡检','审稿','导出'];
-
-/* ═══════ 渲染 ═══════ */
-function renderSessions(){
-  const el=document.getElementById('session-list');
-  let h='<div class="s-group">今天</div>';
-  sessions.forEach(s=>{h+=`<div class="session-item ${s.active?'active':''}" onclick="selectSession(${s.id})">
-    ${s.dot?'<span class="s-dot"></span>':''}<div class="s-title">${s.title}</div>
-    <div class="s-meta"><span>${s.time}</span><span>${s.tools} 工具</span></div>
-    <div class="s-ops"><button>✎</button><button>▤</button><button onclick="event.stopPropagation();toast('会话已删除（演示）','ok')">✕</button></div></div>`;});
-  el.innerHTML=h;
-}
-function selectSession(id){sessions.forEach(s=>s.active=(s.id===id));document.getElementById('chat-title').textContent=sessions.find(x=>x.id===id).title;renderSessions();toast('已切换到「'+sessions.find(x=>x.id===id).title+'」');}
-function renderMemories(){document.getElementById('right-mem').innerHTML=memories.map(m=>`<div class="mem-item"><span class="mem-cat ${m.catCls}">${m.cat}</span>${m.txt}</div>`).join('');}
-function renderCites(){document.getElementById('right-cite').innerHTML=cites.map(c=>`<div class="mem-item"><div style="font-weight:600;margin-bottom:4px">${c.t}</div>${c.s}<div style="font-size:11px;color:var(--ml-text-faint);margin-top:6px">相似度 ${c.sim}</div></div>`).join('');}
-function renderFiles(){document.getElementById('right-files').innerHTML=files.map(f=>`<div class="mem-item" style="display:flex;justify-content:space-between;align-items:center"><span>${f.n}</span><span style="color:var(--ml-text-faint);font-size:11px">${f.s}</span></div>`).join('');}
-function renderTimeline(){const dot={ok:'var(--ml-ok)',fail:'var(--ml-danger)',run:'var(--ml-warn)'};document.getElementById('right-tl').innerHTML=timeline.map(t=>`<div class="tl-item"><span class="tl-dot" style="background:${dot[t.s]}"></span><span class="tl-name">${t.n}</span><span style="color:var(--ml-text-faint);font-size:11px">${t.t}</span><span class="tl-time">${t.d}</span></div>`).join('');}
-function renderTools(){document.getElementById('tool-grid').innerHTML=tools.map(t=>`<div class="tool-tile"><div class="tt-icon" style="background:rgba(var(--ml-${t.c}-rgb),.12);color:var(--ml-${t.c})">${t.cat[0]}</div><div class="tt-name">${t.name}</div><div class="tt-desc">${t.desc}</div><span class="tt-cat">${t.cat}</span></div>`).join('');}
-function renderSteps(){document.getElementById('stepbar').innerHTML=steps.map((s,i)=>`${i?'<span class="step-arrow">›</span>':''}<div class="step ${i===3?'active':''} ${i<3?'done':''}" onclick="goStep(${i})"><span class="s-num">${i<3?'✓':i+1}</span>${s}</div>`).join('');}
-function goStep(i){document.querySelectorAll('.step').forEach((s,j)=>s.className='step'+(j===i?' active':(j<i?' done':'')));document.querySelectorAll('.step .s-num').forEach((s,j)=>s.textContent=j<i?'✓':j+1);toast('进入步骤：'+['选题方向','文献检索','论文大纲','正文写作','质量巡检','审稿意见','格式导出'][i]);}
-
-/* ═══════ 事件流模拟 ═══════ */
-const chatStream=document.getElementById('chat-stream');
-function appendMsg(h){chatStream.insertAdjacentHTML('beforeend',h);chatStream.scrollTop=chatStream.scrollHeight;}
-function typeText(el,text,done){let i=0;const cur=document.createElement('span');cur.className='cursor';el.appendChild(cur);const t=setInterval(()=>{if(i<text.length){el.textContent=text.slice(0,++i);el.appendChild(cur);}else{clearInterval(t);cur.remove();if(done)done();}},11);}
-function simulateConversation(){
-  appendMsg(`<div class="msg user"><div class="avatar">你</div><div class="msg-body"><div class="bubble">计算 TiO₂ 的摩尔质量，并查一下知识库里锐钛矿带隙的文献结论。</div></div></div>`);
-  setTimeout(()=>{
-    appendMsg(`<div class="msg agent"><div class="avatar">ML</div><div class="msg-body">
-      <div class="think-card open"><div class="think-head"><svg class="chev" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>思考过程</div>
-      <div class="think-body">用户需要两步：1) 用 molar_mass 计算 TiO₂；2) 用 rag_search 检索带隙文献。可并行调用两个工具。</div></div>
-      <div class="tool-card running open"><div class="tool-head"><span class="tool-icon">⚖</span><div style="min-width:0"><div class="tool-name">molar_mass</div><div class="tool-args">{"formula": "TiO2"}</div></div><span class="tool-status"><span class="spinner"></span>运行中</span></div>
-      <div class="tool-body"><div class="t-label">参数</div><pre>{"formula": "TiO2"}</pre></div></div>
-      <div class="tool-card running open"><div class="tool-head"><span class="tool-icon">📚</span><div style="min-width:0"><div class="tool-name">rag_search</div><div class="tool-args">{"query": "锐钛矿 TiO2 带隙", "top_k": 3}</div></div><span class="tool-status"><span class="spinner"></span>运行中</span></div>
-      <div class="tool-body"><div class="t-label">参数</div><pre>{"query": "锐钛矿 TiO2 带隙", "top_k": 3}</pre></div></div>
-    </div></div>`);
-    setTimeout(()=>{
-      const cards=chatStream.querySelectorAll('.tool-card');
-      cards[0].className='tool-card ok';cards[0].querySelector('.tool-status').innerHTML='<span style="color:var(--ml-ok)">✓ 0.8s</span>';
-      cards[0].querySelector('.tool-body').insertAdjacentHTML('beforeend','<div class="t-label" style="margin-top:7px">结果</div><pre>Ti×1×47.867 + O×2×15.999 = 79.865 g/mol</pre>');
-      cards[1].className='tool-card ok';cards[1].querySelector('.tool-status').innerHTML='<span style="color:var(--ml-ok)">✓ 3 条命中</span>';
-      cards[1].querySelector('.tool-body').insertAdjacentHTML('beforeend','<div class="t-label" style="margin-top:7px">结果</div><pre>1. [锐钛矿 TiO2 带隙约 3.2 eV] (来源: TiO2_bandgap_review.pdf, 相似度 0.87)</pre>');
-      appendMsg(`<div class="msg agent"><div class="avatar">ML</div><div class="msg-body"><div class="bubble" id="ans-bubble"></div></div></div>`);
-      const bub=document.getElementById('ans-bubble');
-      typeText(bub,'TiO₂ 的摩尔质量为 79.865 g/mol（Ti×1×47.867 + O×2×15.999）。\n\n关于锐钛矿带隙：知识库文献[1]指出其带隙约 3.2 eV（金红石约 3.0 eV），可通过 Tauc plot 方法实测确认。',()=>{
-        bub.innerHTML=bub.textContent.replace('文献[1]','文献<span class="cite-sup" onclick="showCite(event)">[1]</span>');
-        timeline[2]={n:'xrd_preprocess',t:'完成',s:'ok',d:'2.4s'};renderTimeline();
-        const st=document.getElementById('chat-status');st.textContent='就绪';st.style.color='var(--ml-text-faint)';
-        document.getElementById('btn-stop').style.display='none';document.getElementById('btn-send').style.display='flex';
-      });
-      renderTimeline();
-    },1800);
-  },500);
-}
-function showCite(e){
-  const pop=document.getElementById('cite-pop');
-  pop.innerHTML=`<div class="c-title">TiO2 Bandgap: A Review</div><div class="c-frag">anatase 锐钛矿带隙约 3.2 eV，金红石约 3.0 eV，与实验 Tauc plot 一致…</div><div class="c-meta"><span>相似度 0.87</span><span class="c-go" onclick="pop.style.display='none'">跳转知识库 →</span></div>`;
-  pop.style.display='block';pop.style.left=Math.min(e.clientX+10,innerWidth-330)+'px';pop.style.top=e.clientY+12+'px';
-}
-document.addEventListener('click',e=>{if(!e.target.closest('.cite-sup'))document.getElementById('cite-pop').style.display='none';});
-
-/* ═══════ 页面切换 ═══════ */
-document.querySelectorAll('.nav-item').forEach(it=>it.addEventListener('click',()=>{
-  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
-  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
-  it.classList.add('active');document.getElementById('page-'+it.dataset.page).classList.add('active');
-}));
-
-/* 右栏 tab 切换已迁至 chat_right.js（2026-10-15）。
-   原内联实现只切 display，不加载数据 —— 且与新模块重复绑定，
-   两处都响应一次点击会导致切换两次= 点了没反应。 */
-
-/* ═══════ 输入 ═══════ */
-const input=document.getElementById('input');
-input.addEventListener('keydown',e=>{
-  if(window.ML&&window.ML._tpActive&&e.key==='Escape'){window.ML._hideToolPicker();e.preventDefault();return;}
-  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();window.ML?window.ML.send():sendMsg();}
-  input.style.height='auto';input.style.height=Math.min(input.scrollHeight,150)+'px';
-});
-input.addEventListener('input',()=>{
-  input.style.height='auto';input.style.height=Math.min(input.scrollHeight,150)+'px';
-  if(window.ML&&window.ML._handleAtInput)window.ML._handleAtInput(input);
-});
-document.addEventListener('click',e=>{
-  if(window.ML&&window.ML._tpActive&&!e.target.closest('.tool-picker')&&!e.target.closest('#input')){
-    window.ML._hideToolPicker();
-  }
-});
-document.getElementById('btn-send').addEventListener('click',()=>{window.ML?window.ML.send():sendMsg();});
-document.getElementById('btn-stop').addEventListener('click',()=>{if(window.ML)window.ML.stop();else{const st=document.getElementById('chat-status');st.textContent='已停止';document.getElementById('btn-stop').style.display='none';document.getElementById('btn-send').style.display='flex';document.getElementById('btn-send').classList.remove('stopping');toast('已停止生成');}});
-
-/* ═══════ API Key ═══════ */
-document.getElementById('key-toggle').addEventListener('click',e=>{const k=document.getElementById('api-key');k.type=k.type==='password'?'text':'password';e.currentTarget.style.color=k.type==='text'?'var(--ml-sky)':'var(--ml-text-faint)';});
-document.getElementById('provider-select').addEventListener('change',e=>{
-  const p=e.target.value,base=document.getElementById('api-base'),models=document.getElementById('model-select');
-  // Base URL 走各 provider 约定端点（这是端点约定，非模型名，允许静态默认）
-  if(p==='deepseek'){base.value='https://api.deepseek.com/v1';}
-  else if(p==='ollama'){base.value='http://localhost:11434/v1';}
-  else if(p==='openrouter'){base.value='https://openrouter.ai/api/v1';}
-  else{base.value='https://api.openai.com/v1';}
-  // 模型列表直接取自后端 Hermes 终端真实目录，杜绝前端私设
-  const cat=(window.MODEL_CATALOG&&window.MODEL_CATALOG[p])||[];
-  models.innerHTML = cat.length
-    ? cat.map(o=>`<option>${esc(o)}</option>`).join('')
-    : '<option>自定义模型名</option>';
-  document.getElementById('row-baseurl').style.display=p==='ollama'?'none':'flex';
-});
-// 注：btn-test-key 的真实「连接测试」由 js/settings.js 绑定（调用 /api/settings/test），
-// 此处不再伪造成功提示。
-
-/* ═══════ 记忆图谱 ═══════ */
-document.querySelectorAll('.g-node').forEach(n=>n.addEventListener('mouseenter',()=>{
-  const d=document.getElementById('mem-detail');
-  const catCls=n.dataset.cat==='材料'||n.dataset.cat==='方法'?'mat':n.dataset.cat==='性质'?'con':n.dataset.cat==='参数'?'exp':(n.dataset.cat==='人设'||n.dataset.cat==='偏好'||n.dataset.cat==='工具习惯'||n.dataset.cat==='目标'||n.dataset.cat==='核心')?'agent':'user';
-  d.innerHTML=`<div style="font-weight:700;margin-bottom:9px;font-size:13px">${n.dataset.name} · ${n.dataset.cat}</div><div class="mem-item"><span class="mem-cat ${catCls}">${n.dataset.cat}</span>与「${n.dataset.name}」关联的记忆片段，来自 Mem0 科研/人设记忆提取。</div>`;
-}));
+/* 2026-11-12 内联演示层已删除。
+   原这里有一整套零构建原型期的假数据（4 条假会话 / 6 条假记忆 / 12 个假工具卡 /
+   7 步假步骤条）和事件流打字模拟，启动时会用假数据覆盖 sessions.js / chat_right.js /
+   tools.js / paper.js 的真实渲染结果。演示内容全部移除；
+   其中真正在跑、模块侧没有接管的绑定已迁到 js/shell.js：
+     一级导航切页 · 输入框 Enter 发送 · #btn-send/#btn-stop · 点空白收起 @ 选择器 ·
+     会话搜索过滤 · 新建会话 · 知识库上传区点击（见 shell.js 文件头注释）。
+   下一段「首屏预上色」IIFE 保留 —— 它是防冷启动闪色的必要代码，不属于演示层。 */
 
 /* ═══════ 主题皮肤：首屏预上色（只切属性，配色全在 <style> 的皮肤块里） ═══════
    这里故意保持极短且不依赖模块：modules 是 defer 的，等它加载会在冷启动闪一下默认配色。
@@ -3378,14 +3305,6 @@ document.querySelectorAll('.g-node').forEach(n=>n.addEventListener('mouseenter',
   root.setAttribute('data-theme',mode);   /* 兼容旧脚本 */
 })();
 
-/* ═══════ toast ═══════ */
-function toast(msg,type=''){const box=document.getElementById('toast'),t=document.createElement('div');t.className='toast-item '+type;t.textContent=msg;t.onclick=()=>t.remove();box.appendChild(t);setTimeout(()=>t.remove(),8000);}
-
-/* ═══════ 初始化 ═══════ */
-renderSessions();renderMemories();renderTools();renderSteps();
-document.getElementById('btn-new-session').addEventListener('click',()=>{window.ML?window.ML.newSession():toast('新建会话（演示）');});
-document.getElementById('session-search').addEventListener('input',e=>{const q=e.target.value.trim();document.querySelectorAll('.session-item').forEach(it=>{it.style.display=it.querySelector('.s-title').textContent.includes(q)?'':'none';});});
-document.getElementById('upload-zone').addEventListener('click',()=>{window.ML?window.ML.pickUpload():toast('文件选择（演示）');});
 </script>
 <script type="module" src="/js/main.js"></script>
 </body>

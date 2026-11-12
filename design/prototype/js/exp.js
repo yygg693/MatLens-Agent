@@ -2,13 +2,16 @@
  * MatLens 前端 · exp.js（实验工作流模板 + Canvas 数据可视化）
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, renderMarkdown, jget, jpost, jdel, _cssVar } from './core.js';
+import { confirmDialog, promptDialog } from './dialog.js';
 
+// 2026-11-12：模板色/分类色改为读皮肤令牌（k 是令牌名，读不到再退回原始 hex）
 const EXP_TPL_META = {
-  standard: { icon: '📋', c: '#38bdf8', desc: '通用流程编排与标准化记录' },
-  synthesis: { icon: '⚗️', c: '#6366f1', desc: '前驱体/温度/气氛/后处理 → 合成方案' },
-  characterization: { icon: '🔬', c: '#34d399', desc: 'XRD/SEM/电化学 → 表征测试方案' },
-  electrochem: { icon: '⚡', c: '#fbbf24', desc: 'CV/EIS/充放电 → 电化学测试方案' },
+  standard: { icon: '📋', k: '--ml-sky', c: '#38bdf8', desc: '通用流程编排与标准化记录' },
+  synthesis: { icon: '⚗️', k: '--ml-indigo', c: '#6366f1', desc: '前驱体/温度/气氛/后处理 → 合成方案' },
+  characterization: { icon: '🔬', k: '--ml-teal', c: '#34d399', desc: 'XRD/SEM/电化学 → 表征测试方案' },
+  electrochem: { icon: '⚡', k: '--ml-warn', c: '#fbbf24', desc: 'CV/EIS/充放电 → 电化学测试方案' },
 };
+function _tplColor(meta) { return _cssVar(meta.k, meta.c); }
 // 旧键 hydrothermal/solgel/calcination 后端已归并为 synthesis，前端元数据补一个映射，
 // 使历史记录里的旧键也能显示图标。
 const EXP_TPL_LEGACY = { hydrothermal: 'synthesis', solgel: 'synthesis', calcination: 'synthesis' };
@@ -74,10 +77,11 @@ export async function loadExpTemplates() {
   // 后端返回的规范四键中若不含当前 expTpl（设置值异常），回退到第一个
   if (!d.templates.some(t => t.key === expTpl)) expTpl = d.templates[0].key;
   el.innerHTML = d.templates.map(t => {
-    const meta = EXP_TPL_META[t.key] || { icon: '🧪', c: '#94a3b8', desc: t.applicable || '' };
+    const meta = EXP_TPL_META[t.key] || { icon: '🧪', k: '--ml-text-faint', c: '#94a3b8', desc: t.applicable || '' };
+    const mc = _tplColor(meta);
     const sel = t.key === expTpl ? ' selected' : '';
     return '<div class="exp-tile' + sel + '" data-tpl="' + t.key + '">' +
-      '<div class="tt-icon" style="background:' + meta.c + '14;color:' + meta.c + '">' + meta.icon + '</div>' +
+      '<div class="tt-icon" style="background:' + mc + '14;color:' + mc + '">' + meta.icon + '</div>' +
       '<div class="tt-name" style="font-weight:700;font-size:13.5px">' + esc(t.name) + '</div>' +
       '<div class="tt-desc" style="font-size:12px;color:var(--ml-text-faint);margin-top:5px">' + esc(meta.desc) + '</div>' +
       '</div>';
@@ -139,8 +143,18 @@ function renderProtocol(d) {
 }
 
 export async function saveExpRecord() {
-  const title = prompt('实验记录标题：', ($id('exp-goal').value.slice(0, 24) || '实验方案'));
-  if (!title) return;
+  const seed = ($id('exp-goal').value.slice(0, 24) || '实验方案');
+  const title = await promptDialog({
+    title: '保存实验记录',
+    message: '当前方案、7 步产物与图表会一起存进实验档案。',
+    label: '记录标题',
+    value: seed,
+    placeholder: '例如：离子液体粘度对比方案 v2',
+    okText: '保存记录',
+  });
+  if (title == null) return;
+  const trimmed = title.trim();
+  if (!trimmed) return;
   let protocol;
   if (lastExpData) {
     protocol = JSON.stringify(Object.assign({ __saved: true }, lastExpData));
@@ -148,7 +162,7 @@ export async function saveExpRecord() {
     const protoEl = $id('exp-result');
     protocol = protoEl ? protoEl.innerHTML.slice(0, 8000) : '';
   }
-  const d = await jpost('/api/experiment/record', { title: title, protocol: protocol, template: expTpl });
+  const d = await jpost('/api/experiment/record', { title: trimmed, protocol: protocol, template: expTpl });
   if (d && d.ok) {
     toast('已保存实验记录', 'ok');
     _expLastSavedSig = _expProtocolSig();  // 手动保存后，自动保存不再重复落同一份
@@ -203,7 +217,13 @@ export async function viewExpRecord(id) {
 }
 
 export async function delExpRecord(id) {
-  if (!confirm('删除该实验记录？')) return;
+  const ok = await confirmDialog({
+    title: '删除这条实验记录？',
+    message: '记录里的方案、产物与图表会一起删除，无法恢复。',
+    okText: '删除记录',
+    danger: true,
+  });
+  if (!ok) return;
   const d = await jdel('/api/experiment/records/' + id);
   if (d && d.ok) { toast('已删除', 'ok'); loadExpRecords(); }
   else toast('删除失败', 'err');
@@ -211,7 +231,17 @@ export async function delExpRecord(id) {
 
 /* ── 数据可视化（Canvas） ─────────────────────────────── */
 const VIZ = { mode: 'line', series: [], hover: null };
-const VIZ_COLORS = ['#38bdf8', '#f472b6', '#34d399', '#fbbf24', '#a5b4fc', '#fb7185'];
+/* 可视化系列色：canvas 读不到 CSS 变量，按皮肤令牌取色（换皮肤后下次绘制自动生效） */
+function _vizColors() {
+  return [
+    _cssVar('--ml-sky', '#38bdf8'),
+    _cssVar('--ml-cyan', '#22d3ee'),
+    _cssVar('--ml-teal', '#34d399'),
+    _cssVar('--ml-warn', '#fbbf24'),
+    _cssVar('--ml-indigo', '#a5b4fc'),
+    _cssVar('--ml-danger', '#fb7185'),
+  ];
+}
 
 function parseXY(text) {
   const groups = [[]];
@@ -325,7 +355,7 @@ function drawLineChart(canvas, series, opts) {
   const Y = v => plot.y + plot.h - ((v - yMin) / (yMax - yMin)) * plot.h;
   series.forEach((s, si) => {
     if (s.length < 2) return;
-    const color = VIZ_COLORS[si % VIZ_COLORS.length];
+    const color = _vizColors()[si % _vizColors().length];
     const grad = ctx.createLinearGradient(0, plot.y, 0, plot.y + plot.h);
     grad.addColorStop(0, color + '33'); grad.addColorStop(1, color + '00');
     ctx.beginPath();
@@ -355,8 +385,8 @@ function drawLineChart(canvas, series, opts) {
       if (nearest) {
         const px = X(nearest.x), py = Y(nearest.y);
         ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2);
-        ctx.fillStyle = '#fff'; ctx.fill();
-        ctx.strokeStyle = VIZ_COLORS[0]; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = _cssVar('--ml-card-solid', '#ffffff'); ctx.fill();
+        ctx.strokeStyle = _vizColors()[0]; ctx.lineWidth = 2; ctx.stroke();
         const tip = document.getElementById('viz-tooltip');
         if (tip) {
           tip.style.display = 'block';
@@ -402,7 +432,7 @@ function drawPhaseDiagram(canvas, series, opts) {
     for (let i = 0; i < series.length - 1; i++) {
       const a = series[i], b = series[i + 1];
       if (a.length < 2 || b.length < 2) continue;
-      const color = VIZ_COLORS[i % VIZ_COLORS.length];
+      const color = _vizColors()[i % _vizColors().length];
       ctx.beginPath();
       a.forEach(p => ctx.lineTo(X(p.x), Y(p.y)));
       for (let j = b.length - 1; j >= 0; j--) ctx.lineTo(X(b[j].x), Y(b[j].y));
@@ -413,7 +443,7 @@ function drawPhaseDiagram(canvas, series, opts) {
   const lineLabels = opts.lineLabels || [];
   series.forEach((s, si) => {
     if (s.length < 2) return;
-    const color = VIZ_COLORS[si % VIZ_COLORS.length];
+    const color = _vizColors()[si % _vizColors().length];
     ctx.beginPath();
     ctx.moveTo(X(s[0].x), Y(s[0].y));
     s.forEach(p => ctx.lineTo(X(p.x), Y(p.y)));
@@ -434,10 +464,11 @@ function drawPhaseDiagram(canvas, series, opts) {
   });
   if (opts.tieLine) {
     const { x1: tx1, x2: tx2, y: ty } = opts.tieLine;
-    ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+    const tie = _cssVar('--ml-danger', '#ef4444');
+    ctx.strokeStyle = tie; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
     ctx.beginPath(); ctx.moveTo(X(tx1), Y(ty)); ctx.lineTo(X(tx2), Y(ty)); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = '#ef4444'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = tie; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('结线 (tie-line)', X((tx1 + tx2) / 2), Y(ty) - 6);
   }
 }

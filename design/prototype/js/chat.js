@@ -133,7 +133,7 @@ function _renderToolPicker(filter) {
   const rest = hits.length - shown.length;
 
   const html = shown.map((t, i) => {
-    const c = toolCatColor(t.cat) || '#64748b';
+    const c = toolCatColor(t.cat);
     return '<div class="tp-item" data-name="' + esc(t.name) + '" data-kind="' + esc(t._k) + '" data-idx="' + i + '">' +
       '<span class="tp-icon" style="background:' + c + '22;color:' + c + '">' + esc((t.cn || t.name)[0]) + '</span>' +
       '<span class="tp-info"><span class="tp-name">' + esc(t.cn || t.name) +
