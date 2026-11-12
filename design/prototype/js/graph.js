@@ -301,7 +301,7 @@ function _renderDetailPanel(nodeId) {
           'overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(other) +
           ' <span style="color:var(--ml-text-faint)">· ' + esc(c.reason || '') + '</span></span>' +
           '<button data-g3-merge="' + esc(other) + '" style="flex:none;padding:3px 7px;' +
-          'border-radius:6px;border:1px solid rgba(56,189,248,0.45);background:rgba(56,189,248,0.12);' +
+          'border-radius:6px;border:1px solid rgba(var(--ml-sky-rgb),0.45);background:rgba(var(--ml-sky-rgb),0.12);' +
           'color:#7dd3fc;font-size:11px;cursor:pointer;font-family:inherit">合并到此</button></div>';
       }).join('') +
       '<div style="font-size:10.5px;color:var(--ml-text-faint);line-height:1.6;margin-top:3px">' +
@@ -361,6 +361,21 @@ function _rgba(hex, a) {
   const h = String(hex || '#94a3b8').replace('#', '');
   const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
   return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+}
+
+/** 主题强调色（canvas 不能吃 CSS 变量，只能读出来转 rgba）。
+ *  缓存一份，换皮肤时由 'ml:skinchange' 事件清掉。 */
+let _themeSkyCache = null;
+function _themeSky() {
+  if (_themeSkyCache) return _themeSkyCache;
+  try {
+    const v = getComputedStyle(document.documentElement).getPropertyValue('--ml-sky').trim();
+    if (v) _themeSkyCache = v;
+  } catch (e) { /* 无 DOM 环境（测试）走默认 */ }
+  return _themeSkyCache || '#38bdf8';
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('ml:skinchange', () => { _themeSkyCache = null; });
 }
 
 /** 预烘一张神经元光点，渲染时只做 drawImage——比每帧建渐变便宜一个量级。 */
@@ -443,8 +458,8 @@ function _renderLegend(panel, d) {
       const k = pair[0], name = pair[1], on = mode === k;
       return '<button data-g3mode="' + k + '" style="flex:1;padding:5px 0;font-size:11.5px;' +
         'cursor:pointer;border-radius:7px;font-family:inherit;' +
-        'border:1px solid ' + (on ? 'rgba(56,189,248,0.6)' : 'var(--ml-border)') + ';' +
-        'background:' + (on ? 'rgba(56,189,248,0.14)' : 'transparent') + ';' +
+        'border:1px solid ' + (on ? 'rgba(var(--ml-sky-rgb),0.6)' : 'var(--ml-border)') + ';' +
+        'background:' + (on ? 'rgba(var(--ml-sky-rgb),0.14)' : 'transparent') + ';' +
         'color:' + (on ? '#7dd3fc' : 'var(--ml-text-dim)') + '">' + name + '</button>';
     }).join('') + '</div>';
 
@@ -833,14 +848,14 @@ function _drawBrain(st, now) {
     let alpha, width, color, dashed = false;
     if (st.pathEdges) {
       // 有路径时其余边一律压到几乎看不见：这条链路本身才是要看的东西
-      if (onPath) { alpha = 1; width = 2.6; color = 'rgba(56,189,248,0.95)'; }
+      if (onPath) { alpha = 1; width = 2.6; color = _rgba(_themeSky(), 0.95); }
       else { alpha = 0.045; width = 0.7; color = 'rgba(120,150,190,0.6)'; }
     } else if (e.cooc) {
       // 共现边按同框次数加权：被一起讨论得越多，线越实
       const wgt = Math.min(1, (e.w || 1) / 5);
       alpha = 0.16 + 0.55 * wgt;
       width = 0.9 + 1.8 * wgt;
-      color = 'rgba(56,189,248,0.9)';
+      color = _rgba(_themeSky(), 0.9);
     } else if (e.bridge) {
       // 这条不是模型抽出来的关系，只是"两个实体在同一条记忆里出现过"。
       // 分批抽取把图切成了几块，靠它补桥；用虚线和琥珀色明示来源不同。
@@ -902,7 +917,7 @@ function _drawBrain(st, now) {
     if (onPath && !isSel) {
       ctx.beginPath();
       ctx.arc(n.sx, n.sy, n.sr * 1.6, 0, Math.PI * 2);
-      ctx.strokeStyle = _rgba('#38bdf8', 0.8);
+      ctx.strokeStyle = _rgba(_themeSky(), 0.8);
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
@@ -936,7 +951,7 @@ function _drawBrain(st, now) {
         const ph = ((now / 1100) + k / 3) % 1;
         ctx.beginPath();
         ctx.arc(n.sx, n.sy, n.sr * (1.1 + ph * 3.4), 0, Math.PI * 2);
-        ctx.strokeStyle = _rgba('#22d3ee', 0.72 * (1 - ph) * fade);
+        ctx.strokeStyle = _rgba(_themeSky(), 0.72 * (1 - ph) * fade);
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }

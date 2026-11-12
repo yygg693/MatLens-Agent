@@ -1,0 +1,526 @@
+# -*- coding: utf-8 -*-
+"""MatLens 皮肤自检：截图 / 文字对比度 / 材质一致性 / 换肤链路。
+
+用法（需要装了 playwright 的 Python，仓库 .venv 里没有）：
+    D:\\Python313\\python.exe design/tools/skin-check.py            # 全套
+    D:\\Python313\\python.exe design/tools/skin-check.py --audit    # 对比度 + 材质一致性
+    D:\\Python313\\python.exe design/tools/skin-check.py --flow     # 换肤链路
+    D:\\Python313\\python.exe design/tools/skin-check.py --sheet    # 只重拼对照总图
+
+校验口径（材质一致性，这是 2026-11-12 新增的硬约束）：
+  1. 每套皮肤只有一条圆角阶梯（--radius-xl/l/m/s），任何页面/弹窗里的元素
+     圆角必须落在这条阶梯上（或 50% 胶囊），不能出现游离的 20px/13px；
+  2. 玻璃模糊只能取 --ml-glass-blur（或 strong = blur+10、或 ≤4px 的遮罩虚化）；
+  3. 同一皮肤、不同一级/二级页面，卡片描边必须是同一个 --ml-card-border 解析值；
+     否则就是"某页自己写了一套材质"。
+
+产物：design/skins-preview/*.png（逐套 + 逐页 + contact-sheet.png）
+退出码：0 通过；1 有断言失败。
+"""
+import argparse
+import json
+import os
+import sys
+import urllib.request
+
+from playwright.sync_api import sync_playwright
+
+URL = os.environ.get("MATLENS_UI_URL", "http://127.0.0.1:7896/")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "skins-preview")
+
+SKINS = [
+    ("deep-space", "#0a0e1a", "深空 Deep Space", "深空玻璃 · 天青与靛蓝"),
+    ("graphene", "#0a0c10", "石墨烯 Graphene", "石墨黑 + 钢银 · 冷冽六角晶格"),
+    ("crucible", "#140a06", "熔炉 Crucible", "高温实验 · 琥珀与炉火橙"),
+    ("aurora", "#05100e", "极光 Aurora", "极夜绿紫 · 低温等离子辉光"),
+    ("quantum", "#0b0713", "量子紫 Quantum", "深紫近黑 · 品红高光"),
+    ("abyss", "#04101c", "深海 Abyss", "深海蓝黑 · 生物荧光青"),
+    ("mono-ink", "#0b0b0c", "墨白 Mono Ink", "纯灰阶 · 纸墨般克制"),
+    ("cyber", "#04080a", "赛博 Cyber", "黑底霓虹 · 终端绿与电光青"),
+    ("steel", "#10151c", "钢蓝 Steel", "冷轧钢 + 青灰 · 工业仪表盘"),
+    ("bronze", "#0f0d08", "青铜 Bronze", "铜绿包浆 + 錾刻 · 老仪器金属"),
+    ("oled", "#000000", "纯黑 OLED", "OLED 纯黑 · 只留白与灰"),
+    ("mist", "#f4f6fb", "晨雾 Mist", "浅色默认 · 冷雾白 + 天青"),
+    ("parchment", "#f7f1e6", "羊皮纸 Parchment", "米黄纸感 + 衬线字 · 读论文不刺眼"),
+    ("celadon", "#eef5f2", "青瓷 Celadon", "淡青釉面 · 实验室冷光"),
+    ("bloom", "#fdf2f5", "樱粉 Bloom", "樱粉暖底 · 玫红与紫罗兰"),
+    ("paper", "#f5f4f1", "素纸 Paper", "无彩浅纸 · 只有墨与灰"),
+]
+
+PAGES = [("chat", "对话"), ("kb", "知识库"), ("tools", "工具中心"),
+         ("experiment", "实验"), ("paper", "论文工坊"), ("memory", "记忆图谱")]
+
+CONTRAST_SELECTORS = [
+    ".brand-sub", ".ss-title", ".session-item .s-title", ".hero-sub", ".ct-model",
+    ".nav-item", ".qk-card .qk-desc",
+    "#stng-nav .stng-nav-item", ".sr-label", ".sr-desc", ".skin-name", ".skin-desc",
+    ".kb-item .kb-name", ".kb-item .kb-meta", ".mem-card .mc-text",
+]
+
+# 材质一致性：这些选择器代表"表面件"（卡片/面板/输入/按钮），跨页面必须同一套材质
+MATERIAL_SELECTORS = [
+    ".card", ".qk-card", ".tool-tile", ".exp-tile", ".paper-panel", ".paper-item",
+    ".kb-main", ".kb-item", ".stepbar", ".ps-card", ".set-group", ".mem-card",
+    ".graph-main", ".input-box", ".btn-primary", ".chat-top", ".session-item",
+    ".stng-prov-card", ".skin-card", ".tb-input", ".ml-select", ".badge", ".chip",
+]
+
+CONTRAST_JS = r"""
+(selectors) => {
+  const parse = (str) => {
+    const m = str.match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const p = m[1].split(',').map(v => parseFloat(v));
+    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+  };
+  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const lum = (c) => 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+  const ratio = (a, b) => {
+    const L1 = lum(a), L2 = lum(b);
+    return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+  };
+  const effBg = (el) => {
+    let cur = el;
+    while (cur) {
+      const bg = parse(getComputedStyle(cur).backgroundColor);
+      if (bg && bg.a >= 0.86) return bg;
+      cur = cur.parentElement;
+    }
+    const bg = parse(getComputedStyle(document.documentElement).backgroundColor);
+    return bg && bg.a >= 0.5 ? bg : parse('rgb(10,14,26)');
+  };
+  const out = [];
+  for (const sel of selectors) {
+    const el = document.querySelector(sel);
+    if (!el) continue;
+    const cs = getComputedStyle(el);
+    const fg = parse(cs.color);
+    if (!fg) continue;
+    const size = parseFloat(cs.fontSize);
+    const bold = parseInt(cs.fontWeight, 10) >= 600;
+    const large = size >= 18.66 || (size >= 14 && bold);
+    out.push({ sel, ratio: Math.round(ratio(fg, effBg(el)) * 100) / 100, need: large ? 3 : 4.5 });
+  }
+  return out;
+}
+"""
+
+MATERIAL_JS = r"""
+(selectors) => {
+  const root = document.documentElement;
+  const cs0 = getComputedStyle(root);
+  const px = (v) => parseFloat(String(v).trim()) || 0;
+  const ladder = [
+    px(cs0.getPropertyValue('--radius-xl')),
+    px(cs0.getPropertyValue('--radius-l')),
+    px(cs0.getPropertyValue('--radius-m')),
+    px(cs0.getPropertyValue('--radius-s')),
+  ];
+  const blur = px(cs0.getPropertyValue('--ml-glass-blur'));
+  const rgbOf = (v) => (String(v).match(/\d+/g) || []).slice(0, 3).map(Number).join(',');
+  const accents = ['--ml-sky-rgb', '--ml-indigo-rgb', '--ml-teal-rgb',
+                   '--ml-ok-rgb', '--ml-warn-rgb', '--ml-danger-rgb']
+                  .map(k => rgbOf(cs0.getPropertyValue(k)));
+  const items = [];
+  for (const sel of selectors) {
+    const el = document.querySelector(sel);
+    if (!el) continue;
+    const cs = getComputedStyle(el);
+    const radius = [cs.borderTopLeftRadius, cs.borderTopRightRadius,
+                    cs.borderBottomRightRadius, cs.borderBottomLeftRadius]
+                   .map(v => v.includes('%') ? -1 : px(v));
+    const bf = cs.backdropFilter || cs.webkitBackdropFilter || 'none';
+    const blurPx = (bf.match(/blur\(([\d.]+)px\)/) || [null, null])[1];
+    items.push({
+      sel, radius, pill: radius.some(r => r === -1),
+      blur: blurPx === null ? null : parseFloat(blurPx),
+      border: cs.borderTopWidth !== '0px' ? cs.borderTopColor : null,
+      bg: cs.backgroundColor,
+    });
+  }
+  return { ladder, blur, accents, items };
+}
+"""
+
+
+def backend_theme():
+    with urllib.request.urlopen(URL + "api/settings", timeout=10) as r:
+        return json.loads(r.read()).get("general", {}).get("theme")
+
+
+def open_page(pw):
+    b = pw.chromium.launch(headless=True)
+    ctx = b.new_context(viewport={"width": 1600, "height": 960})
+    page = ctx.new_page()
+    page.route("**cdn.jsdelivr.net/**", lambda route: route.abort())
+    return b, page
+
+
+def enter_skin(page, skin):
+    page.goto(URL, wait_until="commit", timeout=20000)
+    page.evaluate("(s) => localStorage.setItem('ml-theme', s)", skin)
+    page.reload(wait_until="commit", timeout=20000)
+
+
+def open_settings(page, problems, tag=""):
+    """打开设置弹窗并切到「通用」。返回是否成功（不允许静默失败）。"""
+    page.click('.nav-item[data-page="chat"]', force=True)
+    page.wait_for_timeout(300)
+    for _ in range(3):
+        is_open = page.evaluate(
+            "() => !!document.querySelector('#page-settings.open')")
+        if not is_open:
+            # 直接用 DOM 事件调用按钮的 click handler，避免被浮层挡住坐标点击
+            page.evaluate(
+                "() => { const b = document.getElementById('btn-settings'); "
+                "if (b) b.click(); }")
+            page.wait_for_timeout(450)
+        is_open = page.evaluate("() => !!document.querySelector('#page-settings.open')")
+        if is_open:
+            page.evaluate(
+                "() => { const n = document.querySelector"
+                "('#stng-nav .stng-nav-item[data-tab=\"general\"]'); if (n) n.click(); }")
+            page.wait_for_timeout(450)
+            return True
+    problems.append(f"设置弹窗打不开{(' @' + tag) if tag else ''}")
+    return False
+
+
+def fresh_page(pw):
+    """一套皮肤一个浏览器：连续跑十几套时 Chromium 偶发崩溃，隔离后只影响一套。"""
+    b = pw.chromium.launch(headless=True)
+    page = b.new_context(viewport={"width": 1600, "height": 960}).new_page()
+    page.set_default_timeout(15000)
+    page.route("**cdn.jsdelivr.net/**", lambda route: route.abort())
+    return b, page
+
+
+def registry_size():
+    """画廊卡片数应以 themes.js 注册表为准（--only 只筛截图范围，不影响页面内容）。"""
+    js = os.path.join(ROOT, "prototype", "js", "themes.js")
+    txt = open(js, encoding="utf-8", newline=None).read()
+    return len(re.findall(r"\bid:\s*'", txt))
+
+
+def shot_skin(page, skin, bg, problems):
+    enter_skin(page, skin)
+    page.wait_for_timeout(2100)
+    info = page.evaluate("""() => {
+      const root = document.documentElement, cs = getComputedStyle(root);
+      return { skin: root.getAttribute('data-skin'), mode: root.getAttribute('data-mode'),
+               bg: cs.getPropertyValue('--ml-bg').trim() };
+    }""")
+    if info["bg"].lower() != bg:
+        problems.append(f"{skin}: --ml-bg={info['bg']} 期望 {bg}")
+    if info["skin"] != skin:
+        problems.append(f"{skin}: data-skin={info['skin']}")
+    page.screenshot(path=os.path.join(OUT, f"{skin}.png"))
+    print(f"[shot] {skin:10s} mode={info['mode']:5s} bg={info['bg']}")
+
+
+def run_shots(pw, problems):
+    for skin, bg, _title, _desc in SKINS:
+        b, page = fresh_page(pw)
+        try:
+            shot_skin(page, skin, bg, problems)
+        except Exception as e:
+            problems.append(f"{skin}: 截图失败 {type(e).__name__}: {str(e)[:100]}")
+        finally:
+            try:
+                b.close()
+            except Exception:
+                pass
+
+    for skin in ("deep-space", "mist"):
+        b, page = fresh_page(pw)
+        try:
+            enter_skin(page, skin)
+            page.wait_for_timeout(1900)
+            if not open_settings(page, problems, skin):
+                continue
+            page.screenshot(path=os.path.join(OUT, f"settings-gallery-{skin}.png"))
+            cards = page.evaluate("() => document.querySelectorAll('#skin-grid .skin-card').length")
+            want = registry_size()
+            if cards != want:
+                problems.append(f"皮肤画廊卡片数={cards}，注册表 {want}")
+            print(f"[shot] settings-gallery-{skin} (cards={cards})")
+        except Exception as e:
+            problems.append(f"settings-gallery-{skin}: {type(e).__name__}: {str(e)[:100]}")
+        finally:
+            try:
+                b.close()
+            except Exception:
+                pass
+
+
+def audit_skin(page, skin, problems, pages_dir):
+    """单套皮肤：逐页面材质一致性 + 设置弹窗 + 文字对比度。"""
+    enter_skin(page, skin)
+    page.wait_for_timeout(2100)
+
+    # 各页面的表面件材质
+    surfaces = {}
+    for pid, _label in PAGES:
+        page.click(f'.nav-item[data-page="{pid}"]')
+        page.wait_for_timeout(2100)
+        page.screenshot(path=os.path.join(pages_dir, f"{skin}-{pid}.png"))
+        data = page.evaluate(MATERIAL_JS, MATERIAL_SELECTORS)
+        surfaces[pid] = data
+
+        # 1) 圆角必须落在阶梯上
+        for it in data["items"]:
+            if it["pill"]:
+                continue
+            for r in it["radius"]:
+                if abs(r) < 0.6:
+                    continue
+                if not any(abs(r - t) <= 0.6 for t in data["ladder"]):
+                    problems.append(
+                        f"{skin}/{pid}: {it['sel']} 圆角 {r}px 不在阶梯 {data['ladder']}")
+        # 2) 玻璃模糊只能取 blur / blur+10 / ≤4
+        for it in data["items"]:
+            if it["blur"] is None:
+                continue
+            ok = [data["blur"], data["blur"] + 10]
+            if any(abs(it["blur"] - v) <= 0.6 for v in ok) or it["blur"] <= 4.1:
+                continue
+            problems.append(f"{skin}/{pid}: {it['sel']} 模糊 {it['blur']}px 不属材质层")
+
+    # 3) 跨页面描边一致：同一皮肤所有页面卡片描边必须是同一色
+    accents = set(surfaces["chat"]["accents"]) if "chat" in surfaces else set()
+    borders = {}
+    for pid, data in surfaces.items():
+        for it in data["items"]:
+            if it["border"]:
+                borders.setdefault(it["border"], set()).add(f"{pid}:{it['sel']}")
+    if len(borders) > 1:
+        # 只报"非强调色"的杂色（强调色描边用于选中/悬停态，允许）
+        plain = {}
+        for color, where in borders.items():
+            if color in ("rgba(0, 0, 0, 0)", "transparent", "rgba(0,0,0,0)"):
+                continue  # 无描边的胶囊/标签不算一套材质
+            rgb = color.replace('rgba(', '').replace('rgb(', '').replace(')', '').split(',')[:3]
+            key = ','.join(str(int(x)) for x in rgb)
+            if key in accents:
+                continue  # 强调色（sky/indigo/teal/ok/warn/danger）描边是状态色
+            if max(int(x) for x in rgb) - min(int(x) for x in rgb) > 60:
+                continue
+            plain[color] = sorted(where)[:4]
+        if len(plain) > 1:
+            problems.append(f"{skin}: 卡片描边不统一 → {json.dumps(plain, ensure_ascii=False)}")
+
+    # 4) 设置弹窗（三级页面）也要同一套材质
+    if not open_settings(page, problems, skin):
+        return
+    page.screenshot(path=os.path.join(pages_dir, f"{skin}-settings.png"))
+    modal = page.evaluate(MATERIAL_JS, [".stng-card", ".stng-prov-card", ".skin-card", ".stng-btn-primary"])
+    ladder = modal["ladder"]
+    for it in modal["items"]:
+        if it["pill"]:
+            continue
+        for r in it["radius"]:
+            if abs(r) < 0.6:
+                continue
+            if not any(abs(r - t) <= 0.6 for t in ladder):
+                problems.append(f"{skin}/settings: {it['sel']} 圆角 {r}px 不在阶梯 {ladder}")
+    for it in modal["items"]:
+        if it["blur"] is None:
+            continue
+        ok = [modal["blur"], modal["blur"] + 10]
+        if any(abs(it["blur"] - v) <= 0.6 for v in ok) or it["blur"] <= 4.1:
+            continue
+        problems.append(f"{skin}/settings: {it['sel']} 模糊 {it['blur']}px 不属材质层")
+
+    # 5) 文字对比度
+    rows = page.evaluate(CONTRAST_JS, CONTRAST_SELECTORS)
+    bad = [r for r in rows if r["ratio"] < r["need"]]
+    for r in bad:
+        problems.append(f"{skin}: {r['sel']} 对比度 {r['ratio']} < {r['need']}")
+    print(f"[audit] {skin:10s} 阶梯 {ladder} blur {modal['blur']}px "
+          f"表面件 {sum(len(v['items']) for v in surfaces.values())} 个，低对比 {len(bad)}")
+    page.evaluate("() => { const b = document.getElementById('stng-close'); if (b) b.click(); }")
+    page.wait_for_timeout(300)
+
+
+def run_audit(pw, problems):
+    """每套皮肤开一个新浏览器独立采集：驱动崩溃只影响一套，不会丢掉整轮。"""
+    pages_dir = os.path.join(OUT, "pages")
+    os.makedirs(pages_dir, exist_ok=True)
+    for skin, _bg, _t, _d in SKINS:
+        b, page = fresh_page(pw)
+        try:
+            audit_skin(page, skin, problems, pages_dir)
+        except Exception as e:  # 采集失败必须记账，不能静默当作通过
+            problems.append(f"{skin}: 采集中断 {type(e).__name__}: {str(e)[:120]}")
+        finally:
+            try:
+                b.close()
+            except Exception:
+                pass
+
+
+def run_lint(problems):
+    """静态检查：皮肤块之外的 CSS 不许再出现写死颜色（除物理高光）。"""
+    import re
+    html = os.path.join(ROOT, "prototype", "index.html")
+    s = open(html, encoding="utf-8", newline=None).read()
+    spans = [(m.start(), s.index('\n}', m.start()) + 2)
+             for m in re.finditer(r':root(?:\[data-(?:skin|mode)="[\w-]+"\])?\{', s)]
+    kept, last = [], 0
+    for a, b in spans:
+        kept.append(s[last:a])
+        kept.append(" " * (b - a))
+        last = b
+    kept.append(s[last:])
+    body = "".join(kept)
+
+    ALLOW_RGB = ("rgba(255,255,255,.30)", "rgba(255,255,255,.10)")  # 镜面反光
+    hexes = re.findall(r'#[0-9a-fA-F]{3,8}\b', body)
+    rgbs = [m.group() for m in re.finditer(r'rgba?\((?!var\()\s*\d[^)]*\)', body)
+            if m.group().replace(' ', '') not in tuple(a.replace(' ', '') for a in ALLOW_RGB)]
+    outlier = [h for h in hexes if h.lower() not in ('#fff', '#ffffff')]
+    if outlier:
+        problems.append(f"lint: 皮肤块外写死 hex {sorted(set(outlier))[:8]}")
+    if rgbs:
+        problems.append(f"lint: 皮肤块外 rgb 字面量 {sorted(set(rgbs))[:6]}")
+    print(f"[lint] hex {len(hexes)}（{len(outlier)} 个非纯白）| rgb 字面量 {len(rgbs)}")
+
+
+def run_flow(page, problems):
+    original = backend_theme()
+    print("[flow] 起始后端 theme =", original)
+    page.goto(URL, wait_until="commit", timeout=20000)
+    page.evaluate("() => localStorage.removeItem('ml-theme')")
+    page.reload(wait_until="commit", timeout=20000)
+    page.wait_for_timeout(2100)
+    print("[flow] 无本地偏好时取后端 →",
+          page.evaluate("() => document.documentElement.getAttribute('data-skin')"))
+
+    if not open_settings(page, problems, "flow"):
+        return
+    page.evaluate("() => { const c = document.querySelector('#skin-grid [data-skin=\"oled\"]'); if (c) c.click(); }")
+    page.wait_for_timeout(700)
+    state = page.evaluate("""() => ({
+      skin: document.documentElement.getAttribute('data-skin'),
+      ls: localStorage.getItem('ml-theme'),
+      active: document.querySelectorAll('#skin-grid .skin-card.active').length })""")
+    print("[flow] 点「纯黑」→", state)
+    if state["skin"] != "oled" or state["ls"] != "oled" or state["active"] != 1:
+        problems.append(f"点选皮肤未生效: {state}")
+    if backend_theme() != "oled":
+        problems.append("点选皮肤未写回后端 general.theme")
+
+    page.reload(wait_until="commit", timeout=20000)
+    page.wait_for_timeout(2100)
+    if page.evaluate("() => document.documentElement.getAttribute('data-skin')") != "oled":
+        problems.append("刷新后皮肤丢失（本机偏好未生效）")
+    print("[flow] 刷新后仍是 oled ✓")
+
+    if not open_settings(page, problems, "flow2"):
+        return
+    page.evaluate("() => { const f = document.getElementById('skin-follow'); if (f) f.click(); }")
+    page.wait_for_timeout(700)
+    follow = page.evaluate("""() => ({
+      skin: document.documentElement.getAttribute('data-skin'),
+      mode: document.documentElement.getAttribute('data-mode'),
+      ls: localStorage.getItem('ml-theme'),
+      on: document.getElementById('skin-follow').classList.contains('on') })""")
+    print("[flow] 打开「跟随系统」→", follow)
+    if follow["ls"] != "system" or not follow["on"]:
+        problems.append(f"跟随系统未生效: {follow}")
+    if backend_theme() != "system":
+        problems.append("跟随系统未写回后端")
+
+    req = urllib.request.Request(
+        URL + "api/settings",
+        data=json.dumps({"general": {"theme": original}}).encode(),
+        headers={"Content-Type": "application/json"}, method="PUT")
+    urllib.request.urlopen(req, timeout=10).read()
+    print("[flow] 后端 theme 已还原为", backend_theme())
+
+
+def run_sheet(problems):
+    from PIL import Image, ImageDraw, ImageFont
+    cols, tw, th, gap, pad, label_h = 4, 470, 282, 14, 20, 46
+    rows = (len(SKINS) + cols - 1) // cols
+    w = pad * 2 + cols * tw + (cols - 1) * gap
+    h = pad * 2 + rows * (th + label_h) + (rows - 1) * gap
+    sheet = Image.new("RGB", (w, h), "#0b0f18")
+    d = ImageDraw.Draw(sheet)
+    fp = r"C:\Windows\Fonts\msyh.ttc"
+    f1, f2 = ImageFont.truetype(fp, 17), ImageFont.truetype(fp, 12)
+    for i, (sid, _bg, title, desc) in enumerate(SKINS):
+        r, c = divmod(i, cols)
+        x = pad + c * (tw + gap)
+        y = pad + r * (th + label_h + gap)
+        im = Image.open(os.path.join(OUT, f"{sid}.png")).convert("RGB").resize((tw, th), Image.LANCZOS)
+        sheet.paste(im, (x, y))
+        d.rectangle([x, y, x + tw - 1, y + th - 1], outline="#2b3444")
+        d.text((x, y + th + 6), title, font=f1, fill="#e6edf7")
+        d.text((x, y + th + 28), desc, font=f2, fill="#8fa0b8")
+    path = os.path.join(OUT, "contact-sheet.png")
+    sheet.save(path, quality=92)
+    print("[sheet]", path, sheet.size)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--audit", action="store_true", help="只跑对比度 + 材质一致性")
+    ap.add_argument("--shots", action="store_true", help="只跑逐套截图")
+    ap.add_argument("--flow", action="store_true", help="只跑换肤链路")
+    ap.add_argument("--sheet", action="store_true", help="只重拼对照总图")
+    ap.add_argument("--lint", action="store_true", help="只跑静态颜色 lint（不启浏览器）")
+    ap.add_argument("--only", default="", help="只跑这些皮肤，逗号分隔（分批跑避免驱动崩溃）")
+    a = ap.parse_args()
+    if a.only:
+        keep = [x.strip() for x in a.only.split(",") if x.strip()]
+        SKINS[:] = [s for s in SKINS if s[0] in keep]
+        if not SKINS:
+            sys.exit("[FAIL] --only 没有匹配到任何皮肤")
+    os.makedirs(OUT, exist_ok=True)
+    problems, errors = [], []
+    # 不带任何开关 = 全套；带开关则只跑对应项
+    full = not (a.audit or a.flow or a.sheet or a.lint or a.shots)
+
+    if a.lint:
+        run_lint(problems)
+        print("\n=== 结论 ===")
+        print("\n".join(problems) if problems else "全部通过")
+        sys.exit(1 if problems else 0)
+
+    if full:
+        run_lint(problems)
+
+    if a.sheet:
+        run_sheet(problems)
+    else:
+        with sync_playwright() as pw:
+            if full or a.shots or not (a.audit or a.flow):
+                run_shots(pw, problems)
+            if full or a.audit:
+                run_audit(pw, problems)
+            if full or a.flow:
+                b2, page2 = open_page(pw)
+                page2.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
+                try:
+                    run_flow(page2, problems)
+                finally:
+                    b2.close()
+
+        real_errors = [e for e in errors if "ERR_FAILED" not in e and "jsdelivr" not in e]
+        if real_errors:
+            problems.extend("控制台错误: " + e for e in real_errors[:5])
+        if full or a.audit:
+            run_sheet(problems)
+
+    print("\n=== 结论 ===")
+    if problems:
+        print("\n".join(problems[:40]))
+        print(f"…共 {len(problems)} 条" if len(problems) > 40 else "")
+        sys.exit(1)
+    print("全部通过")
+
+
+if __name__ == "__main__":
+    main()

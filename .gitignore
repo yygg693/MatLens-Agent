@@ -53,3 +53,7 @@ _e2e_*.png
 # ---- 记忆内容分析产物（含用户私有记忆原文，不入库）----
 docs/memory-dup-report.md
 docs/memory-*-report.md
+# ---- 皮肤预览截图（体积大，可用 design/tools/skin-check.py 重新生成）----
+design/skins-preview/**/*.png
+design/skins-preview/*.png
+!design/skins-preview/contact-sheet.png

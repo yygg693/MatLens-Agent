@@ -6,6 +6,9 @@
  *             点「编辑」就地展开（API key 小眼睛 / base_url / 模型目录）
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, jget, jpost, jput, jgetSilent } from './core.js';
+import {
+  SKINS, applyThemePreference, normalizePreference, onSystemSchemeChange, readPreference,
+} from './themes.js';
 
 const PROV_LABEL = {
   deepseek: 'DeepSeek', openai: 'OpenAI 兼容', openrouter: 'OpenRouter', ollama: 'Ollama（本地）'
@@ -51,41 +54,118 @@ function bindNav() {
   });
 }
 
-/* ── 主题（首屏 localStorage 即时上色；加载以后端为准，切换同时 PUT） ── */
-let _themeSwitchHandler = null;  // loadSettings 注入：切换时把 theme 写回后端
+/* ── 主题皮肤（2026-11-12）
+   首屏由 index.html 内联脚本按 localStorage 预上色（避免冷启动闪默认配色）；
+   本模块负责：设置页皮肤画廊、点选即上色、把偏好写回后端 general.theme。
+   配色本身全在 CSS 的 :root[data-skin="..."] 块里，这里只切 data-skin/data-mode。 ── */
 
-function applyTheme(t) {
-  try { localStorage.setItem('ml-theme', t); } catch (e) {}
-  let eff = t;
-  if (t === 'system') {
-    eff = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : '';
-  }
-  if (eff) document.documentElement.setAttribute('data-theme', eff);
-  else document.documentElement.removeAttribute('data-theme');
-  document.querySelectorAll('#theme-seg button').forEach(b =>
-    b.classList.toggle('active', b.dataset.val === t));
-  const ts = $id('theme-select'); if (ts) ts.value = t; // 不派发 change，避免内联脚本重复 toast
+let _themeSwitchHandler = null;  // loadSettings 注入：切换时把 theme 写回后端
+let _themePref = 'deep-space';   // 当前偏好（皮肤 id 或 'system'）
+let _lastSkin = 'deep-space';    // 上一次亲手选的皮肤（关掉「跟随系统」时回到这里）
+
+/** 皮肤 id → 显示名（提示文案用）。 */
+function skinLabel(id) {
+  for (let i = 0; i < SKINS.length; i++) if (SKINS[i].id === id) return SKINS[i].label;
+  return '深空';
 }
 
-function bindTheme() {
-  const seg = $id('theme-seg');
-  if (!seg) return;
-  let cur = 'dark';
-  try { cur = localStorage.getItem('ml-theme') || 'dark'; } catch (e) {}
-  applyTheme(cur);
-  seg.querySelectorAll('button').forEach(b => {
-    b.addEventListener('click', () => {
-      applyTheme(b.dataset.val);
-      // 切换时同时写回后端（失败不影响本地上色）
-      if (_themeSwitchHandler) _themeSwitchHandler(b.dataset.val);
-    });
+/** 按当前 data-skin 与偏好刷新画廊选中态 / 跟随系统开关。 */
+function syncSkinGallery() {
+  const grid = $id('skin-grid');
+  if (!grid) return;
+  const active = document.documentElement.getAttribute('data-skin') || 'deep-space';
+  Array.prototype.forEach.call(grid.querySelectorAll('[data-skin]'), (card) => {
+    const on = card.getAttribute('data-skin') === active;
+    card.classList.toggle('active', on);
+    card.setAttribute('aria-checked', on ? 'true' : 'false');
   });
-  if (window.matchMedia) {
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-      let t = 'dark'; try { t = localStorage.getItem('ml-theme') || 'dark'; } catch (e) {}
-      if (t === 'system') applyTheme('system');
+  const fol = $id('skin-follow');
+  if (fol) {
+    const on = _themePref === 'system';
+    fol.classList.toggle('on', on);
+    fol.setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+}
+
+/** 构建皮肤画廊（只建一次，之后只刷选中态）。 */
+function renderSkinGallery() {
+  const grid = $id('skin-grid');
+  if (!grid) return;
+  if (!grid.getAttribute('data-built')) {
+    grid.innerHTML = SKINS.map((s) => {
+      const swatch = s.swatch.map((c) => '<i style="background:' + c + '"></i>').join('');
+      return '<button type="button" class="skin-card" data-skin="' + s.id + '" role="radio" aria-checked="false">' +
+        '<span class="skin-swatch" aria-hidden="true">' + swatch + '</span>' +
+        '<span class="skin-meta"><span class="skin-name">' + esc(s.label) + '</span>' +
+        '<span class="skin-mode">' + (s.mode === 'light' ? '浅色' : '深色') + '</span></span>' +
+        '<span class="skin-desc">' + esc(s.desc) + '</span></button>';
+    }).join('');
+    grid.setAttribute('data-built', '1');
+
+    grid.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-skin]');
+      if (!card) return;
+      const id = card.getAttribute('data-skin');
+      _themePref = id;
+      _lastSkin = id;
+      applyThemePreference(id);
+      syncSkinGallery();
+      toast('已切换皮肤：' + skinLabel(id));
+      if (_themeSwitchHandler) _themeSwitchHandler(id);
+    });
+    // 键盘：空格/回车等同点击（radiogroup 可访问性）
+    grid.addEventListener('keydown', (e) => {
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+      const card = e.target.closest('[data-skin]');
+      if (!card) return;
+      e.preventDefault();
+      card.click();
     });
   }
+  syncSkinGallery();
+}
+
+let _themeBound = false;   // bindTheme 只绑一次（loadSettings 会重入，重复绑会一次点击切两次）
+
+function bindTheme() {
+  if (!$id('skin-grid')) return;
+  _themePref = readPreference() || _themePref;
+  if (_themePref !== 'system') _lastSkin = _themePref;
+  // 首屏内联脚本已经按同一份偏好上过色，这里不持久化、只对齐一次状态
+  applyThemePreference(_themePref, { persist: false });
+  renderSkinGallery();
+  if (_themeBound) return;   // 已经绑过监听：只刷状态
+  _themeBound = true;
+
+  const fol = $id('skin-follow');
+  if (fol) {
+    const toggle = () => {
+      if (_themePref === 'system') {
+        // 关掉跟随系统：回到上一次亲手选的皮肤，而不是硬编码默认
+        _themePref = _lastSkin;
+        applyThemePreference(_themePref);
+        toast('已关闭「跟随系统」，回到 ' + skinLabel(_themePref));
+      } else {
+        _lastSkin = _themePref;
+        _themePref = 'system';
+        applyThemePreference('system');
+        toast('已跟随系统外观');
+      }
+      syncSkinGallery();
+      if (_themeSwitchHandler) _themeSwitchHandler(_themePref);
+    };
+    fol.addEventListener('click', toggle);
+    fol.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(); }
+    });
+  }
+
+  // 系统深浅变化：只有偏好为 system 时才重上色（选具体皮肤时不被系统打扰）
+  onSystemSchemeChange(() => {
+    if (_themePref !== 'system') return;
+    applyThemePreference('system', { persist: false });
+    syncSkinGallery();
+  });
 }
 
 /* ── provider 卡片列表（折叠态） ────────────────────────── */
@@ -584,8 +664,17 @@ export async function loadSettings() {
   const astr = $id('approval-strategy'); if (astr) astr.value = a.strategy || 'auto';
   const allow = $id('approval-allowlist'); if (allow) allow.value = (a.allowlist || []).join(', ');
 
-  // ── 主题：加载以后端为准（applyTheme 不触发 PUT，因为值本就是持久化的）──
-  if (d.general && d.general.theme) applyTheme(d.general.theme);
+  // ── 主题皮肤：本机偏好优先，没选过才用后端种子（否则每次刷新都会被旧的 general.theme 拽回去）──
+  const serverPref = d.general && d.general.theme ? normalizePreference(d.general.theme) : '';
+  const localPref = readPreference();
+  if (localPref) {
+    _themePref = localPref;
+    applyThemePreference(localPref, { persist: false });
+  } else if (serverPref) {
+    _themePref = serverPref;
+    applyThemePreference(serverPref);   // 首次：把后端值落到本机，后续以本机为准
+  }
+  syncSkinGallery();
   _themeSwitchHandler = (t) => jput('/api/settings', { general: { theme: t } });
 
   // ── 通用回填：必须先设隐藏 select.value，再 mountMlSelect（否则自定义下拉显示旧值）──
