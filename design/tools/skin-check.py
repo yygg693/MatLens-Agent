@@ -49,7 +49,7 @@ SKINS = [
     ("paper", "#f5f4f1", "素纸 Paper", "无彩浅纸 · 只有墨与灰"),
 ]
 
-PAGES = [("chat", "对话"), ("kb", "知识库"), ("tools", "工具中心"),
+PAGES = [("project", "课题"), ("chat", "对话"), ("kb", "知识库"), ("tools", "工具中心"),
          ("experiment", "实验"), ("paper", "论文工坊"), ("memory", "记忆图谱")]
 
 CONTRAST_SELECTORS = [
@@ -57,6 +57,7 @@ CONTRAST_SELECTORS = [
     ".nav-item", ".qk-card .qk-desc",
     "#stng-nav .stng-nav-item", ".sr-label", ".sr-desc", ".skin-name", ".skin-desc",
     ".kb-item .kb-name", ".kb-item .kb-meta", ".mem-card .mc-text",
+    ".proj-chip span", ".proj-empty .pe-t", ".proj-empty .pe-h",
 ]
 
 # 材质一致性：这些选择器代表"表面件"（卡片/面板/输入/按钮），跨页面必须同一套材质

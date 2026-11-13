@@ -4,6 +4,7 @@
 import { esc, $id, toast, renderMarkdown, jget, jpost, jput, jdel, S, TOOL_ICON, rovingKeys } from './core.js';
 import { confirmDialog, promptDialog } from './dialog.js';
 import { openMenu } from './menu.js';
+import { unlinkItem } from './project.js';
 
 /* 切换并高亮「智能对话」页面（供历史会话选择时直接跳转） */
 export function _gotoChatPage() {
@@ -359,6 +360,8 @@ export async function deleteSession(id) {
       S.session = null; $id('chat-title').textContent = '新会话';
       $id('chat-stream').innerHTML = '';
     }
-    loadSessions(); toast('会话已删除', 'ok');
+    loadSessions();
+    unlinkItem('session', id);   // 课题里同步清掉
+    toast('会话已删除', 'ok');
   } else toast('删除失败', 'err');
 }

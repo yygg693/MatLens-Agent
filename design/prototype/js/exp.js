@@ -3,6 +3,7 @@
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, renderMarkdown, jget, jpost, jdel, _cssVar } from './core.js';
 import { confirmDialog, promptDialog } from './dialog.js';
+import { linkItem } from './project.js';
 
 // 2026-11-12：模板色/分类色改为读皮肤令牌（k 是令牌名，读不到再退回原始 hex）
 const EXP_TPL_META = {
@@ -166,6 +167,7 @@ export async function saveExpRecord() {
   if (d && d.ok) {
     toast('已保存实验记录', 'ok');
     _expLastSavedSig = _expProtocolSig();  // 手动保存后，自动保存不再重复落同一份
+    linkItem('run', { id: (d && d.id) || trimmed, title: trimmed });   // 归入当前课题
     loadExpRecords();
   }
   else toast('保存失败', 'err');

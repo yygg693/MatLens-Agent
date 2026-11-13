@@ -2200,6 +2200,75 @@ input,textarea,select{font-family:inherit;font-size:13px}
 /* ── 皮肤令牌 → 消费点：--ml-font / --ml-mono 允许皮肤覆盖字体栈 ── */
 
 
+/* ═══════ 课题（研究线）2026-11-13 P2-1 ══════════════════════════
+   软课题：只在前端记录"哪条资源属于哪条研究线"，资源本体不动。
+   左列尺寸/节奏对齐论文工坊（225px），视觉走同一套卡片材质令牌。 */
+.proj-wrap{display:flex;gap:14px;flex:1;min-height:0}
+.proj-side{width:225px;flex-shrink:0;display:flex;flex-direction:column;gap:9px;min-height:0;overflow:hidden}
+.proj-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px}
+.proj-list-empty{padding:26px 12px;text-align:center;font-size:12.5px;color:var(--ml-text-faint);line-height:1.7}
+.proj-item{position:relative;padding:9px 30px 9px 11px;border-radius:var(--radius-l);background:var(--ml-card);
+  border:1px solid transparent;cursor:pointer;transition:border-color .18s,background .18s}
+.proj-item:hover{border-color:rgba(var(--ml-sky-rgb),.3)}
+.proj-item.active{background:var(--ml-grad-soft);border-color:rgba(var(--ml-sky-rgb),.5)}
+.proj-item:focus-visible{outline:2px solid var(--ml-sky);outline-offset:1px}
+.pi-top{display:flex;align-items:center;gap:6px}
+.pi-name{font-size:12.5px;font-weight:600;color:var(--ml-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pi-cur{flex:none;font-size:9.5px;padding:1px 5px;border-radius:var(--radius-s);border:1px solid rgba(var(--ml-sky-rgb),.4);color:var(--ml-sky);font-weight:600}
+.pi-meta{display:flex;gap:8px;margin-top:4px;font-size:10.5px;color:var(--ml-text-faint);font-family:var(--mono);flex-wrap:wrap}
+.proj-more{position:absolute;right:4px;top:7px;width:22px;height:22px;border:none;background:none;border-radius:var(--radius-s);
+  color:var(--ml-text-faint);font-size:13px;line-height:1;cursor:pointer;opacity:.45;transition:opacity .15s,background .15s,color .15s}
+.proj-more:hover,.proj-more:focus-visible{opacity:1;background:rgba(var(--ml-sky-rgb),.14);color:var(--ml-sky)}
+.proj-more:focus-visible{outline:2px solid var(--ml-sky);outline-offset:1px}
+.proj-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding-right:4px}
+.proj-hero{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:var(--radius-l);
+  background:var(--ml-card);border:1px solid var(--ml-card-border)}
+.pj-name{font-size:16px;font-weight:700;color:var(--ml-text)}
+.pj-desc{font-size:12.5px;color:var(--ml-text-dim);line-height:1.6}
+.pj-desc .muted{color:var(--ml-text-faint)}
+.pj-acts{display:flex;align-items:center;gap:8px}
+.pj-created{font-size:11px;color:var(--ml-text-faint);font-family:var(--mono);margin-right:auto}
+.proj-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.proj-stat{padding:11px 12px;border-radius:var(--radius-l);background:var(--ml-card);
+  border:1px solid var(--ml-card-border);display:flex;flex-direction:column;gap:2px}
+.ps-n{font-size:19px;font-weight:700;font-family:var(--mono);color:var(--ml-text);line-height:1.2}
+.ps-l{font-size:11px;color:var(--ml-text-faint)}
+.proj-secs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.proj-group{padding:11px 12px 8px;border-radius:var(--radius-l);background:var(--ml-card);border:1px solid var(--ml-card-border)}
+.pg-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:7px}
+.pg-head span:first-child{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ml-text-faint);font-weight:700}
+.pg-n{font-size:11px;font-family:var(--mono);color:var(--ml-text-dim);font-weight:700}
+.proj-row{display:flex;align-items:baseline;gap:8px;padding:5px 6px;border-radius:var(--radius-s);cursor:pointer}
+.proj-row:hover{background:rgba(var(--ml-sky-rgb),.09)}
+.proj-row:focus-visible{outline:2px solid var(--ml-sky);outline-offset:-1px}
+.pr-t{flex:1;min-width:0;font-size:12px;color:var(--ml-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-kb{font-size:9.5px;color:var(--ml-text-faint);margin-left:5px;border:1px solid var(--ml-card-border);border-radius:var(--radius-s);padding:0 4px}
+.pr-d{flex:none;font-size:10.5px;color:var(--ml-text-faint);font-family:var(--mono)}
+.proj-row-empty{padding:6px 2px 8px;font-size:11.5px;color:var(--ml-text-faint)}
+.proj-tl{padding:11px 12px;border-radius:var(--radius-l);background:var(--ml-card);border:1px solid var(--ml-card-border);
+  display:flex;flex-direction:column;gap:2px}
+.tl-row{display:flex;align-items:baseline;gap:10px;padding:5px 6px;border-radius:var(--radius-s);cursor:pointer}
+.tl-row:hover{background:rgba(var(--ml-sky-rgb),.09)}
+.tl-row:focus-visible{outline:2px solid var(--ml-sky);outline-offset:-1px}
+.tl-d{flex:none;width:86px;font-size:10.5px;color:var(--ml-text-faint);font-family:var(--mono)}
+.tl-k{flex:none;font-size:10px;padding:0 5px;border-radius:var(--radius-s);border:1px solid var(--ml-card-border);color:var(--ml-text-dim)}
+.tl-t{flex:1;min-width:0;font-size:12px;color:var(--ml-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj-empty{padding:36px 18px;text-align:center;border-radius:var(--radius-l);background:var(--ml-card);border:1px dashed var(--ml-card-border)}
+.pe-t{font-size:14px;font-weight:600;color:var(--ml-text);margin-bottom:6px}
+.pe-h{font-size:12px;color:var(--ml-text-faint);line-height:1.7;max-width:520px;margin:0 auto 14px}
+/* 各页顶部的「当前课题」chip */
+.proj-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:var(--radius-m);
+  border:1px solid var(--ml-card-border);background:var(--ml-input-bg);color:var(--ml-text-dim);
+  font-family:inherit;font-size:11px;cursor:pointer;flex:none;max-width:180px;
+  transition:border-color .18s,color .18s}
+.proj-chip:hover{border-color:rgba(var(--ml-sky-rgb),.45);color:var(--ml-text)}
+.proj-chip:focus-visible{outline:2px solid var(--ml-sky);outline-offset:1px}
+.proj-chip svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.8;flex:none}
+.proj-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj-chip i{font-style:normal;font-size:10px;opacity:.6}
+.proj-chip.is-empty{color:var(--ml-text-faint);border-style:dashed}
+.page-title .proj-chip{align-self:center;margin-left:2px}
+
 /* ═══════ 界面密度（2026-11-13 P1-B3-⑧）═════════════════════════
    三档挂在 <html data-density>，只覆盖"列表/卡片/设置行"这几处，
    不动字号体系本身——16 套皮肤的圆角阶梯与间距是按现有比例调的，
@@ -2272,6 +2341,8 @@ input,textarea,select{font-family:inherit;font-size:13px}
       </div>
     </div>
     <nav class="nav" id="nav">
+      <div class="nav-group">研究线</div>
+      <button type="button" class="nav-item" data-page="project"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8"/></svg>课题</button>
       <div class="nav-group">工作台</div>
       <button type="button" class="nav-item active" data-page="chat" aria-current="page"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>智能对话</button>
       <button type="button" class="nav-item" data-page="kb"><svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>知识库</button>
@@ -2854,6 +2925,33 @@ input,textarea,select{font-family:inherit;font-size:13px}
         </div>
       </div>
     </div>
+
+    <!-- 课题（研究线）：把会话 / 文献 / 论文 / 实验 归到一条线上（2026-11-13 P2-1） -->
+    <section class="page" id="page-project">
+      <div class="page-body" style="display:flex;flex-direction:column">
+        <div class="page-head">
+          <div class="page-title"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8"/></svg><span><span class="pt-display">课题</span><small>一条研究线的会话 · 文献 · 论文 · 实验，自动汇总成时间线</small></span></div>
+          <div style="display:flex;gap:9px">
+            <button class="btn btn-ghost" id="proj-export" title="把这条研究线导出成 Markdown 日志">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>导出日志
+            </button>
+            <button class="btn btn-primary" id="btn-new-proj"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建课题</button>
+          </div>
+        </div>
+        <div class="proj-wrap">
+          <aside class="proj-side">
+            <div class="paper-side-head"><span class="psh-t">课题列表</span><span class="psh-n" id="proj-count">0</span></div>
+            <div class="proj-list" id="proj-list" role="listbox" aria-label="课题列表"></div>
+          </aside>
+          <div class="proj-main">
+            <div class="proj-hero" id="proj-head"></div>
+            <div class="proj-stats" id="proj-stats"></div>
+            <div class="proj-secs" id="proj-secs"></div>
+            <div class="proj-tl" id="proj-tl"></div>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- 设置页（DeepSeek Harness 风格：左导航 + 右内容，深色主题） -->
     <section class="page settings-modal" id="page-settings">

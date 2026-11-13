@@ -17,6 +17,7 @@
 import { esc, $id, toast, jget, jpost, jdel, S, rovingKeys, trapFocus } from './core.js';
 import { confirmDialog, promptDialog } from './dialog.js';
 import { openMenu } from './menu.js';
+import { linkItem, unlinkItem } from './project.js';
 
 /* 文献行「⋯」菜单的线性图标（与会话列表同一套笔画语言） */
 const IC_BOOK = '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>';
@@ -310,8 +311,11 @@ function _renderDocs(d) {
             }))) return;
             try {
               const r = await jdel('/api/kb/' + encodeURIComponent(S.kb.name) + '/documents/' + encodeURIComponent(id));
-              if (r && r.ok) { toast('已移除 ' + nm + '（移除 ' + r.removed_chunks + ' 个分块）', 'ok'); loadDocs(S.kb.name); loadKb(); }
-              else toast('移除失败', 'err');
+              if (r && r.ok) {
+                toast('已移除 ' + nm + '（移除 ' + r.removed_chunks + ' 个分块）', 'ok');
+                unlinkItem('doc', id);   // 文献没了，课题里不再挂幽灵条目
+                loadDocs(S.kb.name); loadKb();
+              } else toast('移除失败', 'err');
             } catch (err) { toast('移除失败：' + (err.message || err), 'err'); }
           },
         },
@@ -442,7 +446,10 @@ export async function uploadKbFiles(files) {
       const r = await fetch('/api/kb/' + encodeURIComponent(S.kb.name) + '/documents',
         { method: 'POST', body: fd });
       const d = await r.json().catch(() => ({}));
-      if (d && d.ok !== false) ok++; else fail++;
+      if (d && d.ok !== false) {
+        ok++;
+        linkItem('doc', { id: (d && (d.id || d.doc_id)) || f.name, title: f.name, kb: S.kb.name });
+      } else fail++;
     } catch (e) { fail++; }
   }
   toast('完成：成功 ' + ok + ' 篇' + (fail ? ('，失败 ' + fail + ' 篇') : ''), fail ? 'err' : 'ok');

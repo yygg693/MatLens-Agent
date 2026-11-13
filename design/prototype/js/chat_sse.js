@@ -16,6 +16,7 @@ import { loadSessions } from './sessions.js';
 import { loadMemory } from './graph.js';
 import { setChatStatus, decorateError } from './chat_ui.js';
 import { loadContextChip, loadModelChip } from './chat_panels.js';
+import { linkItem } from './project.js';
 import {
   appendToolCard, resolveToolCard, collectToolLog, updateToolLog,
   appendApprovalCard, renderExecLog, _planSetStatus,
@@ -75,6 +76,7 @@ export function sendMsg() {
         S.session = { id: d.id, title: d.title || '新会话' };
         try { localStorage.setItem('ml-last-session', d.id); } catch (e) { /* 隐私模式 */ }
         $id('chat-title').textContent = S.session.title;
+        linkItem('session', { id: d.id, title: S.session.title });   // 归入当前课题（无课题则静默跳过）
         loadSessions(); startStream(v);
       } else { toast('会话创建失败，无法发送', 'err'); _d.setBusy(false); }
     });

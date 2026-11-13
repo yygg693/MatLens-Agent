@@ -4,6 +4,7 @@
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, renderMarkdown, jget, jpost, psCard, S } from './core.js';
 import { confirmDialog } from './dialog.js';
+import { linkItem, unlinkItem } from './project.js';
 
 export const PAPER_STAGES = ['topic', 'search', 'outline', 'write', 'quality', 'review', 'export'];
 export const PAPER_LABELS = {
@@ -178,6 +179,7 @@ export function bindPaperUI() {
       document.getElementById('paper-title').value = '';
       document.getElementById('paper-topic').value = '';
       await loadPapers(); selectPaper(d.id); toast('课题已创建，从选题设定开始', 'ok');
+      linkItem('paper', { id: d.id, title: title });   // 归入当前课题（无课题则静默跳过）
     } else toast('创建失败：' + ((d && d.detail) || ''), 'err');
   };
   const modal = document.getElementById('paper-modal');
@@ -675,6 +677,7 @@ export async function delPaper(id, title) {
     renderPaperSteps();
   }
   loadPapers();
+  unlinkItem('paper', id);   // 资源没了，课题里也不该再挂着这条（否则课题页会出现幽灵条目）
   toast('课题已删除', 'ok');
 }
 

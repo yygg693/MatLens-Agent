@@ -48,6 +48,8 @@ import {
 } from './exp.js';
 // 2026-11-12：壳层交互（原 index.html 内联演示层里真正生效的绑定迁至此）
 import { bindShell, setPage } from './shell.js';
+// 2026-11-13：课题（研究线）——把会话/文献/论文/实验归到一条线上（P2-1）
+import { initProject } from './project.js';
 
 /* ── 右侧辅助栏填充 ────────────────────────────────────── */
 function fillSidePanels() {
@@ -307,6 +309,15 @@ function exposeWindow() {
   bindEvents();
   bindChipPanels();
   bindShell();           // 导航切页 / Enter 发送 / 发送停止按钮 / 会话搜索（2026-11-12 自内联层迁入）
+  initProject();         // 课题页 + 各页「当前课题」chip（2026-11-13 P2-1）
+  // 课题页里点一条资源 → 跳到它所在的页面
+  document.addEventListener('ml:projectjump', (e) => {
+    const d = (e && e.detail) || {};
+    if (d.kind === 'session') { setPage('chat'); selectSession(d.id).catch(() => {}); }
+    else if (d.kind === 'paper') { setPage('paper'); selectPaper(d.id).catch(() => {}); }
+    else if (d.kind === 'doc') { setPage('kb'); toast('文献在知识库页的列表里'); }
+    else if (d.kind === 'run') { setPage('experiment'); toast('实验记录在右栏「实验档案」里'); }
+  });
   initInputTools();
   initChatUI();          // 侧栏折叠 / 引导卡 / 状态图标 / 字数提示
   initRightPanel();      // 右栏 tab 切换 + 记忆删除/展开
