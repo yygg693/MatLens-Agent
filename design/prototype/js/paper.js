@@ -2,9 +2,11 @@
  * MatLens 前端 · paper.js（论文工坊 7 步：选题→检索→大纲→写作→
  * 质量→审稿→导出；含导出 Word / 回流知识库）
  * ═══════════════════════════════════════════════════════════════ */
-import { esc, $id, toast, renderMarkdown, jget, jpost, psCard, S } from './core.js';
+import { esc, $id, toast, renderMarkdown, jget, jpost, psCard, S, trapFocus } from './core.js';
 import { confirmDialog } from './dialog.js';
 import { linkItem, unlinkItem } from './project.js';
+// 2026-11-13（P2-2a）：每步留快照 + 版本差异对比
+import { snapshotAll, versionCount, openVersions, clearVersions } from './paper-vers.js';
 
 export const PAPER_STAGES = ['topic', 'search', 'outline', 'write', 'quality', 'review', 'export'];
 export const PAPER_LABELS = {
@@ -192,6 +194,7 @@ export async function selectPaper(id) {
   curPaper = d;
   curStage = firstPendingStage(d.stages) || 'export';
   _paperMode = 'view';
+  snapshotAll(d);   // 内容一落库就留一版，重复刷新不会灌重复版本
   renderPaperSteps();
   renderPaperPanel();
   fillPaperProgress();
@@ -244,6 +247,7 @@ export function renderPaperPanel() {
   const isLast = curStage === 'export';
   const prev = PAPER_STAGES[PAPER_STAGES.indexOf(curStage) - 1];
   const prevDone = !prev || (curPaper.stages[prev] && curPaper.stages[prev].status === 'done');
+  const vers = versionCount(curPaper.id, curStage);
 
   panel.innerHTML =
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">' +
@@ -253,6 +257,7 @@ export function renderPaperPanel() {
       '</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
         (content ? '<button class="btn btn-ghost btn-sm" id="btn-p-mode">' + (_paperMode === 'edit' ? '👁 查看' : '✎ 编辑') + '</button>' : '') +
+        (vers ? '<button class="btn btn-ghost btn-sm" id="btn-p-ver" title="这一步留了 ' + vers + ' 个历史版本：可逐行对比差异，也可恢复旧版">🕘 版本 ' + vers + '</button>' : '') +
         '<button class="btn btn-ghost btn-sm" id="btn-p-save">保存编辑</button>' +
         (curStage === 'write' ? '<button class="btn btn-ghost btn-sm" id="btn-p-data" title="录入/导入实验数据：必须标注拟议或实测，AI 不得编造数据冒充实验结果">🧪 实验数据' + ((curPaper.data && curPaper.data.status === 'measured') ? ' <span style="color:var(--ml-ok)">●实测</span>' : (curPaper.data ? ' <span style="color:var(--ml-warn)">●拟议</span>' : '')) + '</button>' : '') +
         (!isLast ? '<button class="btn btn-primary btn-sm" id="btn-p-run" ' + (prevDone ? '' : 'disabled title="先完成上一步"') + ' style="' + (prevDone ? '' : 'opacity:.45;cursor:not-allowed') + '">' + (prevDone ? (status === 'done' ? '重新生成' : '▶ 生成') : '⚠ 先完成上一步') + '</button>' : '') +
@@ -274,6 +279,22 @@ export function renderPaperPanel() {
   // 绑定按钮
   const modeBtn = $id('btn-p-mode'); if (modeBtn) modeBtn.onclick = () => { _paperMode = _paperMode === 'edit' ? 'view' : 'edit'; renderPaperPanel(); };
   const saveBtn = $id('btn-p-save'); if (saveBtn) saveBtn.onclick = () => savePaperStep();
+  const verBtn = $id('btn-p-ver'); if (verBtn) verBtn.onclick = () => openVersions({
+    pid: curPaper.id,
+    stage: curStage,
+    stageLabel: PAPER_LABELS[curStage],
+    current: (curPaper.stages && curPaper.stages[curStage] && curPaper.stages[curStage].content) || '',
+    trapFocus,
+    restore: async (content) => {
+      const d = await jpost('/api/papers/' + curPaper.id + '/save', { stage: curStage, content });
+      if (d && d.ok) {
+        toast('已恢复「' + PAPER_LABELS[curStage] + '」的旧版本', 'ok');
+        await selectPaper(curPaper.id);
+      } else {
+        toast('恢复失败', 'err');
+      }
+    },
+  });
   const dataBtn = $id('btn-p-data'); if (dataBtn) dataBtn.onclick = () => { _paperDataOpen = !_paperDataOpen; renderPaperPanel(); };
   const dataTpl = $id('btn-p-data-tpl'); if (dataTpl) dataTpl.onclick = () => { const ta = $id('p-data-tables'); if (ta) ta.value = JSON.stringify([{ name: 'Table 1', caption: '', rows: [[]] }], null, 2); };
   const dataSave = $id('btn-p-data-save'); if (dataSave) dataSave.onclick = () => savePaperData();
@@ -678,6 +699,7 @@ export async function delPaper(id, title) {
   }
   loadPapers();
   unlinkItem('paper', id);   // 资源没了，课题里也不该再挂着这条（否则课题页会出现幽灵条目）
+  clearVersions(id);         // 论文都删了，它的步骤快照也没意义了
   toast('课题已删除', 'ok');
 }
 

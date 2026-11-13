@@ -2309,6 +2309,51 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .ml-pal-foot b{font-family:var(--mono);font-weight:700;color:var(--ml-text);margin-right:3px}
 .ml-pal-tip{margin-left:auto;font-family:var(--mono)}
 
+/* ═══════ 论文版本记录（2026-11-13 P2-2a）═════════════════════════
+   三级浮层：与确认框同层（1200），保证"恢复旧版"的二次确认不被压住。 */
+.pvm-mask{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:var(--ml-scrim);backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);
+  -webkit-backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);opacity:0;transition:opacity .16s}
+.pvm-mask.show{opacity:1}
+.pvm-panel{width:min(960px,96vw);height:min(78vh,720px);display:flex;flex-direction:column;overflow:hidden;
+  background:var(--ml-card-solid);border:1px solid var(--ml-card-border);border-radius:var(--radius-xl);
+  box-shadow:var(--ml-shadow-modal);transform:translateY(-4px);opacity:0;
+  transition:transform .18s cubic-bezier(.22,1,.36,1),opacity .18s}
+.pvm-mask.show .pvm-panel{transform:none;opacity:1}
+.pvm-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--ml-card-border);flex:none}
+.pvm-head b{font-size:13.5px}
+.pvm-count{font-size:11.5px;color:var(--ml-text-dim)}
+.pvm-x{margin-left:auto;border:none;background:none;color:var(--ml-text-dim);font-size:15px;cursor:pointer;padding:2px 6px;border-radius:var(--radius-s)}
+.pvm-x:hover{color:var(--ml-text);background:var(--ml-input-bg)}
+.pvm-body{flex:1;min-height:0;display:flex}
+.pvm-list{width:212px;flex:none;overflow-y:auto;border-right:1px solid var(--ml-card-border);padding:8px}
+.pvm-item{display:flex;align-items:baseline;gap:6px;padding:7px 9px;border-radius:var(--radius-m);cursor:pointer;
+  border:1px solid transparent}
+.pvm-item:hover{background:var(--ml-input-bg)}
+.pvm-item.on{background:rgba(var(--ml-sky-rgb),.12);border-color:rgba(var(--ml-sky-rgb),.35)}
+.pvm-item b{font-family:var(--mono);font-size:11.5px;color:var(--ml-text);flex:none}
+.pvm-item span{font-size:11px;color:var(--ml-text-dim);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pvm-item i{font-style:normal;font-size:10.5px;color:var(--ml-text-faint);flex:none}
+.pvm-item.on b{color:var(--ml-sky)}
+.pvm-none{padding:20px 12px;font-size:11.5px;line-height:1.7;color:var(--ml-text-dim)}
+.pvm-diff{flex:1;min-width:0;display:flex;flex-direction:column}
+.pvm-diff-head{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--ml-card-border);
+  font-size:11.5px;color:var(--ml-text-dim);flex:none}
+.pvm-stat{margin-left:auto;font-family:var(--mono);color:var(--ml-text-dim)}
+.pvm-diff-body{flex:1;min-height:0;overflow:auto;padding:8px 0;font-family:var(--mono);font-size:12px;line-height:1.65}
+.pvm-l{display:flex;gap:8px;padding:0 12px;white-space:pre-wrap;word-break:break-word}
+.pvm-s{flex:none;width:10px;text-align:center;opacity:.75}
+.pvm-t{flex:1;min-width:0}
+.pvm-l.add{background:rgba(var(--ml-ok-rgb),.1);color:var(--ml-text)}
+.pvm-l.add .pvm-s{color:var(--ml-ok)}
+.pvm-l.del{background:rgba(var(--ml-danger-rgb),.1);color:var(--ml-text-dim)}
+.pvm-l.del .pvm-s{color:var(--ml-danger)}
+.pvm-l.del .pvm-t{text-decoration:line-through;text-decoration-color:rgba(var(--ml-danger-rgb),.5)}
+.pvm-l.ctx{color:var(--ml-text-dim)}
+.pvm-hint{padding:22px 16px;font-size:12px;line-height:1.9;color:var(--ml-text-dim);font-family:inherit}
+.pvm-foot{display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--ml-card-border);flex:none}
+.pvm-foot span{flex:1;min-width:0;font-size:11.5px;color:var(--ml-text-dim)}
+
 /* ═══════ 界面密度（2026-11-13 P1-B3-⑧）═════════════════════════
    三档挂在 <html data-density>，只覆盖"列表/卡片/设置行"这几处，
    不动字号体系本身——16 套皮肤的圆角阶梯与间距是按现有比例调的，
