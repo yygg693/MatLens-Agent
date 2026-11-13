@@ -13,10 +13,13 @@
  *     · 会话搜索过滤 / 新建会话 / 知识库上传区点击
  *   其余演示用的假渲染（renderSessions/renderMemories/renderTools/
  *   renderSteps/simulateConversation）与方法已随演示层一起删除。
+ *
+ * 2026-11-13：导航点「智能对话」改为**保留/恢复会话**（见下方 nav 绑定），
+ *             不再调用 newSession()。
  * ═══════════════════════════════════════════════════════════════ */
 import { $id } from './core.js';
 import { sendMsg, stop } from './chat_sse.js';
-import { newSession } from './sessions.js';
+import { newSession, restoreSession } from './sessions.js';
 import { pickUpload } from './kb.js';
 
 /* ── 一级导航：切页（唯一宿主） ─────────────────────────── */
@@ -63,7 +66,13 @@ export function bindShell() {
   // 1) 导航
   document.querySelectorAll('.nav-item').forEach(it => {
     if (!it.dataset.page) return;
-    it.addEventListener('click', () => setPage(it.dataset.page));
+    it.addEventListener('click', () => {
+      setPage(it.dataset.page);
+      // 2026-11-13：切回「智能对话」不再清空会话。原先是 newSession()，
+      // 去知识库查完东西回来上下文就没了；现在保留当前会话，
+      // 本机有"上次打开的会话"时顺手恢复，真正的新会话只走「+ 新建」。
+      if (it.dataset.page === 'chat') restoreSession();
+    });
   });
 
   // 2) 输入框 Enter 发送

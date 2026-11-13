@@ -32,35 +32,77 @@ function firstPendingStage(stages) {
   return 'export';
 }
 
-export async function loadPapers() {
+/* ── 课题列表（2026-11-13 P1-3 论文左列信息质量）────────────────
+   原先三处硬伤：① 标题 esc().slice(0,18) 在 JS 里硬截断，长标题只剩「钙钛矿
+   稳定性双通道验…」，两篇相近的课题分不出来；② ✕ 是绝对定位的 12px span，
+   命中区只有约 8×14，问号标题折行会被压住；③ 刻度写「29% + 阶段名」，
+   读不出是"已到这一步"还是"正在跑这一步"。
+   现在：标题交给 CSS 两行 line-clamp（不丢字），删除键固定 28×28 命中区
+   钉在右上角，刻度写成「已到「文献检索」· 29%」，并支持按标题搜索、
+   按 updated_at 排序（/api/papers 每篇都带 updated_at）。 */
+let _papers = [];
+let _paperQuery = '';
+let _paperSort = 'updated';   // updated：更新时间新→旧；title：标题
+
+function _paperDay(p) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec((p && p.updated_at) || '');
+  return m ? m[2] + '-' + m[3] : '';
+}
+
+function paperStatusText(p) {
+  const pct = (p && p.progress && p.progress.pct) || 0;
+  if (pct >= 100) return PAPER_STAGES.length + ' 步已完成';
+  const last = lastDoneStage((p && p.stages) || {});
+  if (!last) return '未开始';
+  return '已到「' + (PAPER_LABELS[last] || last) + '」';
+}
+
+function _paperHit(p, q) {
+  if (!q) return true;
+  return ((p.title || '') + ' ' + (p.topic || '')).toLowerCase().indexOf(q) >= 0;
+}
+
+export function renderPaperList() {
   const el = $id('paper-list');
   if (!el) return;
-  el.innerHTML = '<div style="padding:10px;color:var(--ml-text-faint);font-size:12px;text-align:center">加载中…</div>';
-  const d = await jget('/api/papers');
-  if (!d || !d.papers) {
-    el.innerHTML = '<div style="padding:10px;color:var(--ml-danger);font-size:12px;text-align:center">课题列表加载失败</div>' +
-      '<div style="text-align:center"><button class="btn btn-ghost btn-sm" id="btn-paper-retry">重试</button></div>';
-    const rb = $id('btn-paper-retry'); if (rb) rb.onclick = () => loadPapers();
+  const cnt = $id('paper-count');
+  const q = _paperQuery.trim().toLowerCase();
+  const list = _papers.filter(p => _paperHit(p, q)).slice().sort((a, b) => {
+    if (_paperSort === 'title') {
+      return String(a.title || '').localeCompare(String(b.title || ''), 'zh-Hans-CN');
+    }
+    return String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
+  });
+  if (cnt) cnt.textContent = q ? list.length + '/' + _papers.length : String(_papers.length);
+  if (!list.length) {
+    el.innerHTML = '<div class="paper-empty">' + (q
+      ? '没有匹配「' + esc(_paperQuery.trim()) + '」的课题'
+      : '还没有课题，点右上角「新建论文课题」开始 ' + PAPER_STAGES.length + ' 步论文之旅') + '</div>';
     return;
   }
-  if (!d.papers.length) {
-    el.innerHTML = '<div style="font-size:12px;color:var(--ml-text-faint);padding:14px 10px">还没有课题，点右上角「新建」开始 7 步论文之旅</div>';
-    renderPaperSteps();   // 无课题时步骤条也要落到空态提示，不能留一条空壳
-    return;
-  }
-  el.innerHTML = d.papers.map(p => {
-    const act = curPaper && p.id === curPaper.id ? 'active' : '';
-    return '<div class="kb-item ' + act + '" style="cursor:pointer;position:relative" data-pid="' + esc(p.id) + '">' +
-      '<div class="k-name" style="font-size:12.5px;padding-right:18px">' + esc(p.title).slice(0, 18) + '</div>' +
-      '<div class="k-meta"><span>' + ((p.progress && p.progress.pct) || 0) + '%</span><span>' + (PAPER_LABELS[lastDoneStage(p.stages)] || '') + '</span></div>' +
-      '<span title="删除课题" class="paper-del" data-pid="' + esc(p.id) + '" data-title="' + esc(p.title) + '" style="position:absolute;top:6px;right:10px;font-size:12px;opacity:.45;cursor:pointer;color:var(--ml-text-faint)">✕</span>' +
-      '</div>';
+  el.innerHTML = list.map(p => {
+    const active = curPaper && p.id === curPaper.id;
+    const pct = Math.max(0, Math.min(100, (p.progress && p.progress.pct) || 0));
+    const day = _paperDay(p);
+    const tip = '更新于 ' + ((p.updated_at || '—')) + (p.topic ? '\n主题：' + p.topic : '');
+    return '<div class="kb-item paper-item' + (active ? ' active' : '') + '" data-pid="' + esc(p.id) + '"'
+      + ' role="option" aria-selected="' + (active ? 'true' : 'false') + '" tabindex="0"'
+      + ' title="' + esc(tip) + '">'
+      + '<div class="k-name">' + esc(p.title || '未命名课题') + '</div>'
+      + '<div class="k-meta"><span class="pm-stage">' + esc(paperStatusText(p)) + '</span>'
+      + '<span class="pm-pct">' + pct + '%</span>'
+      + (day ? '<span class="pm-day">' + day + '</span>' : '') + '</div>'
+      + '<div class="paper-track"><i style="width:' + pct + '%"></i></div>'
+      + '<button type="button" class="paper-del" data-pid="' + esc(p.id) + '"'
+      + ' data-title="' + esc(p.title || '') + '" title="删除课题"'
+      + ' aria-label="删除课题「' + esc(p.title || '') + '」">✕</button>'
+      + '</div>';
   }).join('');
-  // 事件委托
-  el.querySelectorAll('.kb-item').forEach(item => {
-    item.onclick = (e) => {
-      if (e.target.classList.contains('paper-del')) return;
-      selectPaper(item.dataset.pid);
+  el.querySelectorAll('.paper-item').forEach(item => {
+    const pick = () => selectPaper(item.dataset.pid);
+    item.onclick = (e) => { if (e.target.closest('.paper-del')) return; pick(); };
+    item.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
     };
   });
   el.querySelectorAll('.paper-del').forEach(b => {
@@ -69,6 +111,21 @@ export async function loadPapers() {
       delPaper(b.dataset.pid, b.dataset.title);
     };
   });
+}
+
+export async function loadPapers() {
+  const el = $id('paper-list');
+  if (!el) return;
+  el.innerHTML = '<div class="paper-empty">加载中…</div>';
+  const d = await jget('/api/papers');
+  if (!d || !d.papers) {
+    el.innerHTML = '<div class="paper-empty" style="color:var(--ml-danger)">课题列表加载失败</div>'
+      + '<div style="text-align:center"><button class="btn btn-ghost btn-sm" id="btn-paper-retry">重试</button></div>';
+    const rb = $id('btn-paper-retry'); if (rb) rb.onclick = () => loadPapers();
+    return;
+  }
+  _papers = d.papers;
+  renderPaperList();
   // 列表加载完成后同步一次步骤条：没有 curPaper 时它显示空态指引，
   // 有 curPaper 时按真实 stages 重画（原先内联演示层会在这里塞 7 个假步骤）
   renderPaperSteps();
@@ -80,6 +137,34 @@ export function createPaper() {
 }
 
 export function bindPaperUI() {
+  // 左列搜索 + 排序（P1-3）：只重绘本地缓存，不打接口
+  const search = $id('paper-search');
+  if (search) {
+    search.value = _paperQuery;
+    search.oninput = () => { _paperQuery = search.value; renderPaperList(); };
+    search.onkeydown = (e) => {
+      if (e.key === 'Escape' && search.value) {
+        e.stopPropagation();
+        search.value = ''; _paperQuery = ''; renderPaperList();
+      }
+    };
+  }
+  const sortBtn = $id('paper-sort');
+  if (sortBtn) {
+    const paintSort = () => {
+      const byTime = _paperSort === 'updated';
+      sortBtn.textContent = byTime ? '更新' : '标题';
+      const label = '当前排序：' + (byTime ? '按更新时间（新→旧）' : '按标题') + '，点击切换';
+      sortBtn.title = label;
+      sortBtn.setAttribute('aria-label', label);
+    };
+    paintSort();
+    sortBtn.onclick = () => {
+      _paperSort = _paperSort === 'updated' ? 'title' : 'updated';
+      paintSort();
+      renderPaperList();
+    };
+  }
   const cancelBtn = document.getElementById('btn-paper-cancel');
   if (cancelBtn) cancelBtn.onclick = () => { const m = document.getElementById('paper-modal'); if (m) m.classList.remove('show'); };
   const createBtn = document.getElementById('btn-paper-create');
@@ -108,7 +193,7 @@ export async function selectPaper(id) {
   renderPaperSteps();
   renderPaperPanel();
   fillPaperProgress();
-  loadPapers();
+  renderPaperList();   // 只刷新选中态，不重新拉整张列表
 }
 
 export function renderPaperSteps() {
@@ -582,7 +667,13 @@ export async function delPaper(id, title) {
     d = await res.json().catch(() => null);
   } catch (e) { d = null; }
   if (!d || !d.ok) { toast('删除失败', 'err'); return; }
-  if (curPaper && curPaper.id === id) { curPaper = null; curStage = 'topic'; renderPaperPanel(); }
+  // 2026-11-13：删掉当前课题时，步骤条必须同步回空态。
+  // 原先只调 renderPaperPanel()，步骤条还挂着已删课题的进度（P1-2）。
+  if (curPaper && curPaper.id === id) {
+    curPaper = null; curStage = 'topic';
+    renderPaperPanel();
+    renderPaperSteps();
+  }
   loadPapers();
   toast('课题已删除', 'ok');
 }

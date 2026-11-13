@@ -1401,6 +1401,37 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .exp-tile .tt-icon{width:38px;height:38px;border-radius:var(--radius-l);display:flex;align-items:center;justify-content:center;font-size:14px;margin-bottom:10px}
 
 /* 论文工坊 */
+/* 论文左列（2026-11-13 P1-3 信息质量）：标题两行不截断，删除键 28×28 命中区
+   钉右上角，刻度写「已到某步 · 百分比」，并支持搜索 + 按 updated_at 排序 */
+.paper-side{width:225px;flex-shrink:0;display:flex;flex-direction:column;gap:9px;min-height:0;overflow:hidden}
+.paper-side-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:0 2px}
+.paper-side-head .psh-t{font-size:12px;color:var(--ml-text-faint);letter-spacing:.02em}
+.paper-side-head .psh-n{font-size:11px;font-weight:700;color:var(--ml-text-dim);font-family:var(--mono)}
+.paper-tools{display:flex;align-items:center;gap:6px}
+.paper-search{flex:1;min-width:0;padding:6px 10px;font-size:12px;border-radius:var(--radius-m)}
+.paper-sort{flex:none;width:42px;height:28px;border-radius:var(--radius-m);border:1px solid var(--ml-card-border);
+  background:var(--ml-input-bg);color:var(--ml-text-dim);font-size:10.5px;letter-spacing:.02em;
+  font-family:inherit;cursor:pointer;transition:color .16s,border-color .16s,background .16s}
+.paper-sort:hover{color:var(--ml-sky);border-color:rgba(var(--ml-sky-rgb),.4)}
+.paper-sort:focus-visible{outline:2px solid var(--ml-sky);outline-offset:1px}
+.paper-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px}
+.paper-empty{padding:14px 10px;font-size:12px;line-height:1.62;color:var(--ml-text-faint);text-align:center}
+.paper-item{padding:10px 34px 10px 12px;margin-bottom:0}
+.paper-item:focus-visible{outline:2px solid var(--ml-sky);outline-offset:1px}
+.paper-item .k-name{font-size:12.5px;line-height:1.45;word-break:break-word;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.paper-item .k-meta{gap:6px;align-items:baseline;flex-wrap:wrap;margin-top:5px}
+.paper-item .k-meta .pm-pct{color:var(--ml-sky);font-weight:700;font-family:var(--mono)}
+.paper-item .k-meta .pm-day{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--ml-text-faint);opacity:.72}
+.paper-track{height:2px;margin-top:6px;border-radius:var(--radius-s);background:var(--ml-card-solid);overflow:hidden}
+.paper-track>i{display:block;height:100%;background:var(--ml-grad);border-radius:var(--radius-s);transition:width .45s var(--ml-jelly)}
+.paper-del{position:absolute;top:5px;right:4px;width:28px;height:28px;display:flex;
+  align-items:center;justify-content:center;border:1px solid transparent;border-radius:var(--radius-m);
+  background:none;color:var(--ml-text-faint);font-size:12px;line-height:1;font-family:inherit;
+  cursor:pointer;opacity:.5;transition:opacity .16s,color .16s,background .16s,border-color .16s}
+.paper-item:hover .paper-del,.paper-del:focus-visible{opacity:1}
+.paper-del:hover{color:var(--ml-danger);background:var(--ml-card-solid);border-color:var(--ml-card-border)}
+.paper-del:focus-visible{outline:2px solid var(--ml-sky);outline-offset:1px}
 .stepbar{display:flex;align-items:center;background:var(--ml-card);border:1px solid var(--ml-card-border);border-radius:var(--radius-xl);padding:11px 15px;margin-bottom:16px;overflow-x:auto;backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);-webkit-backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);box-shadow:inset 0 1px 0 var(--ml-inset)}
 .stepbar-empty{display:flex;align-items:baseline;gap:10px;font-size:12.5px;color:var(--ml-text-dim);white-space:nowrap}
 .stepbar-empty .sbe-note{font-size:11.5px;color:var(--ml-text-faint);letter-spacing:.02em}
@@ -2616,9 +2647,13 @@ input,textarea,select{font-family:inherit;font-size:13px}
           <div style="display:flex;gap:9px"><button class="btn btn-primary" id="btn-new-paper"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建论文课题</button></div>
         </div>
         <div style="display:flex;gap:14px;flex:1;min-height:0">
-          <div style="width:225px;flex-shrink:0;display:flex;flex-direction:column;gap:10px;overflow-y:auto" id="paper-side">
-            <div style="font-size:12px;color:var(--ml-text-faint);padding:0 2px">课题列表</div>
-            <div id="paper-list" style="display:flex;flex-direction:column;gap:8px"></div>
+          <div class="paper-side" id="paper-side">
+            <div class="paper-side-head"><span class="psh-t">课题列表</span><span class="psh-n" id="paper-count">…</span></div>
+            <div class="paper-tools">
+              <input class="input paper-search" id="paper-search" placeholder="搜索课题…" aria-label="搜索课题">
+              <button type="button" class="paper-sort" id="paper-sort" aria-label="切换排序">更新</button>
+            </div>
+            <div id="paper-list" class="paper-list" role="listbox" aria-label="课题列表"></div>
           </div>
           <div style="flex:1;display:flex;flex-direction:column;min-width:0">
             <div class="stepbar" id="stepbar"></div>

@@ -230,12 +230,9 @@ function bindEvents() {
     });
   }
 
-  // 导航：点击「智能对话」开新对话
-  document.querySelectorAll('.nav-item').forEach(it => {
-    it.addEventListener('click', () => {
-      if (it.dataset.page === 'chat') newSession();
-    });
-  });
+  // 导航：点击「智能对话」保留当前会话（2026-11-13 改）
+  // 原先这里调 newSession()，等于"去知识库查完东西回来上下文就没了"。
+  // 现在切页与恢复都由 shell.js 的导航绑定负责，这里不再插手。
   // 切到记忆页时自动加载
   document.addEventListener('click', (e) => {
     const nav = e.target.closest('.nav-item[data-page="memory"]');

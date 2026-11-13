@@ -73,6 +73,7 @@ export function sendMsg() {
     jpost('/api/sessions', { title: v.slice(0, 18) }).then(d => {
       if (d && d.id) {
         S.session = { id: d.id, title: d.title || '新会话' };
+        try { localStorage.setItem('ml-last-session', d.id); } catch (e) { /* 隐私模式 */ }
         $id('chat-title').textContent = S.session.title;
         loadSessions(); startStream(v);
       } else { toast('会话创建失败，无法发送', 'err'); _d.setBusy(false); }

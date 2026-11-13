@@ -102,6 +102,7 @@ export async function selectSession(id) {
   const s = d.sessions.find(x => x.id === id);
   if (!s) return;
   S.session = { id: id, title: s.title || '会话' };
+  _rememberSession(id);
   $id('chat-title').textContent = S.session.title;
   loadMessages(id);
   loadSessions();
@@ -212,13 +213,36 @@ export async function loadMessages(id) {
   stream.scrollTop = stream.scrollHeight;
 }
 
+const LAST_KEY = 'ml-last-session';   // 最近一次打开的会话 id：切页回来时恢复用
+
+function _rememberSession(id) {
+  try { localStorage.setItem(LAST_KEY, id || ''); } catch (e) { /* 隐私模式 */ }
+}
+
 export function newSession() {
   if (S.es) { S.es.close(); S.es = null; }
   S.streaming = false;
   S.session = null;
+  try { localStorage.removeItem(LAST_KEY); } catch (e) { /* ignore */ }
   $id('chat-title').textContent = '新会话';
   $id('chat-stream').innerHTML = '<div id="chat-empty" style="color:var(--ml-text-faint);font-size:13px;padding:40px;text-align:center">新会话 · 向 MatLens 提问开始科研协作</div>';
   loadSessions();
+}
+
+/**
+ * 点导航「智能对话」时调用（2026-11-13）。
+ *
+ * 原先是 newSession()：从知识库/论文页切回对话，当前上下文直接消失，
+ * 而"+ 新建"才是真正的新会话入口。现在改成：
+ *   已有会话 → 原样保留（什么都不做）；
+ *   没有会话 → 恢复本机最近一次打开的会话；确实没有才留空态。
+ */
+export async function restoreSession() {
+  if (S.session) return;
+  let last = '';
+  try { last = localStorage.getItem(LAST_KEY) || ''; } catch (e) { last = ''; }
+  if (!last) return;
+  await selectSession(last);
 }
 
 export async function renameSession(id) {
