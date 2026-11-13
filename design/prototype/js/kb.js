@@ -218,7 +218,7 @@ function renderStoreInfo() {
  *   · 第二行 = 来源 · 年份 · 分块数（年份从 DOI/文件名尾部解析，解析不到就不写）
  *   · 右侧 = 常显「⋯」→ 精读全文 / 复制文件名 / 移除
  */
-function _docTitle(source) {
+export function _docTitle(source) {
   let s = String(source || '').split(/[\\/]/).pop() || '';
   s = s.replace(/\.(md|markdown|txt|pdf|csv|xlsx|docx)$/i, '');
   // 前缀可能叠着来（`01_openalex_xxx`），要反复剥到干净为止

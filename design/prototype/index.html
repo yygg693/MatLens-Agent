@@ -2269,6 +2269,46 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .proj-chip.is-empty{color:var(--ml-text-faint);border-style:dashed}
 .page-title .proj-chip{align-self:center;margin-left:2px}
 
+/* ═══════ 命令面板（⌘K）2026-11-13 P2-3 ══════════════════════════
+   浮层压在对话框（1200）之下、普通浮层（1100）之上：命令面板执行后
+   可能立刻拉起确认框，层序必须让对话框压住它。 */
+.ml-pal-mask{position:fixed;inset:0;z-index:1150;display:flex;align-items:flex-start;justify-content:center;
+  padding:min(14vh,120px) 20px 20px;background:var(--ml-scrim);
+  backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);-webkit-backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);
+  opacity:0;transition:opacity .16s ease-out}
+.ml-pal-mask.show{opacity:1}
+.ml-pal{width:min(680px,94vw);max-height:min(72vh,620px);display:flex;flex-direction:column;overflow:hidden;
+  background:var(--ml-card-solid);border:1px solid var(--ml-card-border);border-radius:var(--radius-l);
+  box-shadow:var(--ml-shadow-modal);transform:translateY(-6px) scale(.985);opacity:0;
+  transition:transform .18s cubic-bezier(.22,1,.36,1),opacity .18s}
+.ml-pal-mask.show .ml-pal{transform:none;opacity:1}
+.ml-pal-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--ml-card-border);flex:none}
+.ml-pal-head svg{width:16px;height:16px;stroke:var(--ml-text-faint);fill:none;stroke-width:1.8;flex:none}
+.ml-pal-input{flex:1;min-width:0;background:none;border:none;outline:none;color:var(--ml-text);
+  font-family:inherit;font-size:14px}
+.ml-pal-input::placeholder{color:var(--ml-text-faint)}
+.ml-pal-esc{flex:none;padding:2px 7px;border:1px solid var(--ml-card-border);border-radius:var(--radius-s);
+  background:var(--ml-input-bg);color:var(--ml-text-faint);font-family:var(--mono);font-size:10.5px;cursor:pointer}
+.ml-pal-esc:hover{color:var(--ml-text);border-color:rgba(var(--ml-sky-rgb),.45)}
+.ml-pal-body{flex:1;min-height:0;overflow-y:auto;padding:6px 8px 8px}
+.ml-pal-group{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  padding:8px 8px 4px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ml-text-dim)}
+.ml-pal-group i{font-style:normal;font-family:var(--mono);letter-spacing:0;opacity:.75}
+.ml-pal-row{display:flex;align-items:baseline;gap:10px;padding:7px 9px;border-radius:var(--radius-m);cursor:pointer}
+.ml-pal-row.on,.ml-pal-row:hover{background:rgba(var(--ml-sky-rgb),.12)}
+.ml-pal-row.on{box-shadow:inset 2px 0 0 var(--ml-sky)}
+.mp-rk{flex:none;max-width:62%;font-size:12.5px;color:var(--ml-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ml-pal-row.on .mp-rk{color:var(--ml-text);font-weight:600}
+.ml-pal-row.on .mp-sub{color:var(--ml-text-dim)}
+.mp-sub{flex:1;min-width:0;text-align:right;font-size:11px;color:var(--ml-text-faint);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ml-pal-empty{padding:34px 16px;text-align:center;font-size:12.5px;color:var(--ml-text-faint);line-height:1.8}
+.ml-pal-empty span{font-size:11.5px;opacity:.85}
+.ml-pal-foot{display:flex;align-items:center;gap:14px;padding:8px 14px;border-top:1px solid var(--ml-card-border);
+  font-size:11px;color:var(--ml-text-dim);flex:none}
+.ml-pal-foot b{font-family:var(--mono);font-weight:700;color:var(--ml-text);margin-right:3px}
+.ml-pal-tip{margin-left:auto;font-family:var(--mono)}
+
 /* ═══════ 界面密度（2026-11-13 P1-B3-⑧）═════════════════════════
    三档挂在 <html data-density>，只覆盖"列表/卡片/设置行"这几处，
    不动字号体系本身——16 套皮肤的圆角阶梯与间距是按现有比例调的，
@@ -2390,6 +2430,7 @@ input,textarea,select{font-family:inherit;font-size:13px}
             <span class="tag tag-blue" id="chat-model-tag">deepseek-v4-flash</span>
             <span class="tag tag-purple" id="chat-kb-tag">testkb</span>
             <span style="flex:1"></span>
+            <button class="exec-btn" id="btn-palette" title="命令面板（⌘K / Ctrl+K）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>⌘K</button>
             <button class="exec-btn" id="btn-exec-log" title="查看执行日志（本轮及历史轮次的工具调用明细）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>执行日志</button>
             <span class="tag" id="chat-status" style="color:var(--ml-text-faint)">就绪</span>
           </div>

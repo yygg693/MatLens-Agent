@@ -50,6 +50,8 @@ import {
 import { bindShell, setPage } from './shell.js';
 // 2026-11-13：课题（研究线）——把会话/文献/论文/实验归到一条线上（P2-1）
 import { initProject } from './project.js';
+// 2026-11-13：全站命令面板 ⌘K（P2-3）
+import { initPalette } from './palette.js';
 
 /* ── 右侧辅助栏填充 ────────────────────────────────────── */
 function fillSidePanels() {
@@ -310,6 +312,7 @@ function exposeWindow() {
   bindChipPanels();
   bindShell();           // 导航切页 / Enter 发送 / 发送停止按钮 / 会话搜索（2026-11-12 自内联层迁入）
   initProject();         // 课题页 + 各页「当前课题」chip（2026-11-13 P2-1）
+  initPalette();         // ⌘K 命令面板（2026-11-13 P2-3）
   // 课题页里点一条资源 → 跳到它所在的页面
   document.addEventListener('ml:projectjump', (e) => {
     const d = (e && e.detail) || {};

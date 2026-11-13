@@ -462,6 +462,29 @@ def audit_skin(page, skin, problems, pages_dir):
     except Exception as e:
         problems.append(f"{skin}: 图谱画布取色失败 {type(e).__name__}: {str(e)[:80]}")
 
+    # 9) 命令面板（⌘K 浮层）也是"浮层类表面"，必须同一套材质 + 文字够读
+    page.keyboard.press("Control+KeyK")
+    page.wait_for_timeout(1500)
+    if not page.evaluate("() => !!document.querySelector('.ml-pal-mask.show')"):
+        problems.append(f"{skin}: ⌘K 命令面板没弹出（浮层缺失）")
+    else:
+        page.screenshot(path=os.path.join(pages_dir, f"{skin}-palette.png"))
+        pal = page.evaluate(MATERIAL_JS, [".ml-pal", ".ml-pal-row", ".ml-pal-foot"])
+        for it in pal["items"]:
+            if it["pill"]:
+                continue
+            for r in it["radius"]:
+                if abs(r) < 0.6:
+                    continue
+                if not any(abs(r - t) <= 0.6 for t in pal["ladder"]):
+                    problems.append(f"{skin}/palette: {it['sel']} 圆角 {r}px 不在阶梯 {pal['ladder']}")
+        prows = page.evaluate(CONTRAST_JS, [".mp-rk", ".mp-sub", ".ml-pal-group span", ".ml-pal-tip"])
+        pbad = [r for r in prows if r["ratio"] < r["need"]]
+        for r in pbad:
+            problems.append(f"{skin}/palette: {r['sel']} 对比度 {r['ratio']} < {r['need']}")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(300)
+
     print(f"[audit] {skin:10s} 阶梯 {ladder} blur {modal['blur']}px "
           f"表面件 {sum(len(v['items']) for v in surfaces.values())} 个，低对比 {len(bad)}")
     page.evaluate("() => { const b = document.getElementById('stng-close'); if (b) b.click(); }")

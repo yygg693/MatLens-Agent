@@ -15,6 +15,29 @@ import { setToolData } from './chat.js';
 
 export let TOOL_DATA = { material: [], general: null, skills: [] };
 export const TOOL_FILTER = { cat: '全部', q: '', onlyAvailable: false };
+
+/* 2026-11-13（P2-3）：只取目录、不渲染工具页。
+   命令面板要在任意页面搜到工具，但工具页可能一次都没打开过，
+   此时 TOOL_DATA 还是空的。让 palette 调这里按需补一份目录。 */
+let _ensuringData = null;
+export async function ensureToolData() {
+  if (TOOL_DATA.material && TOOL_DATA.material.length) return TOOL_DATA;
+  if (_ensuringData) return _ensuringData;
+  _ensuringData = (async () => {
+    try {
+      const [d, s] = await Promise.all([
+        fetch('/api/tools').then((r) => r.json()),
+        fetch('/api/tools/skills').then((r) => r.json()).catch(() => ({ skills: [] })),
+      ]);
+      if (d && d.ok) {
+        TOOL_DATA = { material: d.material || [], general: d.general || {}, skills: s.skills || [] };
+        setToolData(TOOL_DATA);
+      }
+    } catch (e) { /* 目录不可用时保持空，面板里少一组而已 */ }
+    return TOOL_DATA;
+  })();
+  return _ensuringData;
+}
 let _current = null;          // 当前详情抽屉条目
 let _drawerOpen = false;
 
