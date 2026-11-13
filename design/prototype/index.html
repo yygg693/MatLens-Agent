@@ -193,19 +193,18 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .ss-manage:hover{color:var(--ml-warn);background:var(--ml-card)}
 .ss-manage svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .side-sessions .session-list{padding:0 8px 10px}
-.side-sessions .s-preview{display:none}
 .side-sessions .session-item{padding:8px 9px}
-.side-sessions .s-meta span{font-size:10px}
-/* 会话行操作区（归档 / 重命名 / 删除 同排，右侧，hover 显现）
-   2026-10-15 二次调整：上一版给了深色底 + 边框的「浮层块」（76×28），
-   在 199px 宽的列表行里视觉上像贴了个面板上去，还盖住标题。
-   现改为**无背景**的裸图标组 + 更小尺寸（18px），靠透明度区分状态。 */
-.side-sessions .s-ops{opacity:.55;position:absolute;right:5px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:1px;transition:opacity .16s;pointer-events:none}
-.side-sessions .session-item:hover .s-ops{opacity:1;pointer-events:auto}
-.side-sessions .s-ops .s-op{width:19px;height:19px;display:flex;align-items:center;justify-content:center;border:none;background:none;border-radius:var(--radius-s);cursor:pointer;color:var(--ml-text-dim);transition:background .13s,color .13s;padding:0}
-.side-sessions .s-ops .s-op svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.side-sessions .s-ops .s-op:hover{background:rgba(var(--ml-sky-rgb),.16);color:var(--ml-sky)}
-.side-sessions .s-ops .s-op-danger:hover{background:rgba(var(--ml-danger-rgb),.18);color:var(--ml-danger)}
+/* 会话行尾只留一枚「⋯」（2026-11-13 P1-B2）
+   原先归档/重命名/删除三个按钮摊在 62px 留白里、hover 才出现，
+   199px 的行里标题实际只剩约 137px（≈10 个汉字）就省略号。
+   现在三个动作收进 js/menu.js 的锚点浮层，标题右留白降到 26px。 */
+.session-item .s-more{position:absolute;right:4px;top:5px;width:22px;height:22px;display:flex;
+  align-items:center;justify-content:center;padding:0;border:none;border-radius:var(--radius-s);
+  background:none;color:var(--ml-text-faint);font-family:inherit;font-size:13px;line-height:1;letter-spacing:.06em;
+  cursor:pointer;opacity:.45;transition:opacity .15s,color .15s,background .15s}
+.session-item:hover .s-more,.session-item.active .s-more{opacity:1}
+.session-item .s-more:hover{color:var(--ml-sky);background:rgba(var(--ml-sky-rgb),.14)}
+.session-item .s-more:focus-visible{opacity:1;outline:2px solid var(--ml-sky);outline-offset:1px}
 .dot-online{width:7px;height:7px;border-radius:50%;background:var(--ml-ok);display:inline-block;margin-right:5px;box-shadow:0 0 8px var(--ml-ok)}
 
 /* ═══════ 通用（玻璃 + 果冻） ═══════ */
@@ -406,16 +405,15 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .session-item:hover{background:var(--ml-card)}
 .session-item:active{transform:scale(.98);transition:transform .1s var(--ml-press)}
 .session-item.active{background:var(--ml-grad-soft);box-shadow:inset 0 1px 0 var(--ml-inset)}
-.session-item .s-title{font-size:13px;color:var(--ml-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:62px}
+.session-item .s-title{font-size:13px;color:var(--ml-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:26px}
 .session-item.active .s-title{font-weight:600}
-.session-item .s-meta{font-size:11px;color:var(--ml-text-faint);margin-top:3px;display:flex;gap:8px}
-.session-item .s-ops{position:absolute;right:6px;top:8px;display:none;gap:2px}
-.session-item:hover .s-ops{display:flex}
-.session-item .s-ops button{padding:3px 6px;font-size:11px;color:var(--ml-text-faint);border-radius:var(--radius-s)}
-.session-item .s-ops button:hover{color:var(--ml-text);background:var(--ml-card-solid)}
+.session-item .s-meta{font-size:11px;color:var(--ml-text-faint);margin-top:3px;display:flex;gap:8px;align-items:baseline;padding-right:18px}
+.session-item .s-meta .s-when{margin-left:auto;font-family:var(--mono);font-size:10.5px;opacity:.85;white-space:nowrap}
+.session-item .s-preview{font-size:11px;line-height:1.45;color:var(--ml-text-faint);margin-top:3px;padding-right:18px;
+  display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .s-group{font-size:10px;color:var(--ml-text-faint);padding:13px 11px 4px;letter-spacing:.14em;display:flex;align-items:center;gap:7px}
+.s-group .s-group-n{margin-left:auto;font-family:var(--mono);font-size:10.5px;letter-spacing:0;opacity:.7}
 /* 归档箱切换按钮（列表头右侧） */
-.session-item .s-dot{width:6px;height:6px;border-radius:50%;background:var(--ml-ok);position:absolute;left:10px;top:16px;box-shadow:0 0 6px var(--ml-ok)}
 
 .chat-main{flex:1;display:flex;flex-direction:column;min-width:0}
 .chat-top{height:50px;display:flex;align-items:center;gap:10px;padding:0 18px;background:rgba(var(--ml-panel-rgb),.5);backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);-webkit-backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);border-bottom:1px solid var(--ml-card-border)}
@@ -579,6 +577,30 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .mld-btn-danger{border-color:rgba(var(--ml-danger-rgb),.55);background:rgba(var(--ml-danger-rgb),.14);color:var(--ml-danger);font-weight:600}
 .mld-btn-danger:hover{background:rgba(var(--ml-danger-rgb),.22);color:var(--ml-danger)}
 @media (prefers-reduced-motion:reduce){.ml-dialog,.ml-dialog-mask{transition:none}}
+/* ── 锚点浮层菜单（js/menu.js）：会话行 / 文档行的「⋯」共用 ──
+   与自有对话框同一套材质令牌，区别只是贴在锚点旁边而非居中遮罩；
+   16 套皮肤下都和页面是一块玻璃。
+   注意命名：类名用 .ml-pop 而不是 .ml-menu —— 后者是模型选择下拉
+   （line 246，默认 display:none）的既有命名空间，撞上会被藏起来。 */
+.ml-pop{position:fixed;z-index:1100;min-width:136px;padding:5px;box-sizing:border-box;
+  background:var(--ml-card-solid);border:1px solid var(--ml-card-border);border-radius:var(--radius-l);
+  box-shadow:var(--ml-shadow-modal);backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);
+  -webkit-backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);
+  animation:ml-pop-in .13s ease-out both}
+@keyframes ml-pop-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.ml-pop{animation:none}}
+.ml-pop-item{display:flex;align-items:center;gap:8px;width:100%;padding:7px 9px;border:none;
+  background:none;border-radius:var(--radius-m);color:var(--ml-text-dim);font-family:inherit;
+  font-size:12.5px;text-align:left;cursor:pointer;transition:background .13s,color .13s}
+.ml-pop-item:hover{background:var(--ml-grad-soft);color:var(--ml-text)}
+.ml-pop-item:focus-visible{outline:2px solid var(--ml-sky);outline-offset:1px;color:var(--ml-text)}
+.ml-pop-item.is-danger{color:var(--ml-danger)}
+.ml-pop-item.is-danger:hover{background:rgba(var(--ml-danger-rgb),.14);color:var(--ml-danger)}
+.ml-pop-item.is-danger:focus-visible{outline-color:var(--ml-danger)}
+.ml-pop-ic{display:flex;flex:none;width:14px;height:14px;align-items:center;justify-content:center}
+.ml-pop-ic svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.9;
+  stroke-linecap:round;stroke-linejoin:round}
+.ml-pop-tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 工具目录条目（2026-10-16 修：此前 .tc-item/.tc-ic/.tc-info 等**完全没有定义**，
    导致弹窗里标题与描述挤成一坨、图标塌成一列字母，看着像坏掉了。
    现在条目是可点击的卡片：hover 提示可点，点开进详情抽屉。 */
@@ -2183,7 +2205,7 @@ input,textarea,select{font-family:inherit;font-size:13px}
         </div>
       </div>
       <div style="padding:0 10px 8px"><input class="input" id="session-search" style="width:100%;padding:6px 10px;font-size:12px" placeholder="搜索会话…"></div>
-      <div class="session-list" id="session-list"></div>
+      <div class="session-list" id="session-list" role="listbox" aria-label="会话列表（按最近活动分组）"></div>
     </div>
     <div class="side-foot">
       <button class="sf-settings" id="btn-settings" title="设置">

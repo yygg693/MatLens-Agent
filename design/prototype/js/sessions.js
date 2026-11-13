@@ -3,6 +3,7 @@
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, renderMarkdown, jget, jpost, jput, jdel, S, TOOL_ICON } from './core.js';
 import { confirmDialog, promptDialog } from './dialog.js';
+import { openMenu } from './menu.js';
 
 /* 切换并高亮「智能对话」页面（供历史会话选择时直接跳转） */
 export function _gotoChatPage() {
@@ -20,12 +21,53 @@ export function _gotoChatPage() {
    （常驻可见、有搜索框、有重命名/删除）。此前把会话列表塞进 320px 的
    工作区弹层里，与侧栏重复渲染两份，且弹层宽度根本放不下 50 条。 */
 
-/** 会话行操作按钮（统一 SVG 线性图标，不用 emoji —— 字形/基线不统一）。 */
-function OP_BTN(act, title, path, extra) {
-  return '<button class="s-op' + (extra ? ' s-op-' + extra : '') + '" data-act="' + act +
-    '" title="' + title + '" aria-label="' + title + '">' +
-    '<svg viewBox="0 0 24 24">' + path + '</svg></button>';
+/* 会话行操作收进「⋯」锚点浮层（见 loadSessions 里的 openMenu 调用），
+   原先的 OP_BTN 三连按钮已不再渲染。 */
+
+/* ── 会话列表按时间分组 + 相对时间（2026-11-13 P1-B2）──────
+   50 条会话挤在一个「会话」标题下、没有任何时间信息，找最近那次只能滚。
+   分组用 last_active（接口给的是 unix 秒，没有 created_at/updated_at）。 */
+const BUCKET_ORDER = ['今天', '昨天', '本周', '更早'];
+
+function _startOfToday() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
 }
+
+function _bucketOf(ts) {
+  if (!ts) return '更早';
+  const t = ts * 1000;
+  const t0 = _startOfToday();
+  if (t >= t0) return '今天';
+  if (t >= t0 - 864e5) return '昨天';
+  if (t >= t0 - 6 * 864e5) return '本周';
+  return '更早';
+}
+
+function _hhmm(d) {
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+function _whenOf(ts) {
+  if (!ts) return '';
+  const t = ts * 1000;
+  const now = Date.now();
+  const t0 = _startOfToday();
+  const diff = now - t;
+  if (diff < 60e3) return '刚刚';
+  if (diff < 3600e3) return Math.floor(diff / 60e3) + ' 分钟前';
+  const d = new Date(t);
+  if (t >= t0) return _hhmm(d);
+  if (t >= t0 - 864e5) return '昨天 ' + _hhmm(d);
+  if (t >= t0 - 6 * 864e5) return '周' + '日一二三四五六'[d.getDay()];
+  return (d.getMonth() + 1) + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+/* 行尾「⋯」菜单用到的三个图标（与归档箱里的同一套线性图标） */
+const IC_ARCHIVE = '<rect x="2" y="4" width="20" height="5" rx="1"/><path d="M4 9v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/>';
+const IC_RENAME = '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>';
+const IC_DELETE = '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>';
 
 export async function loadSessions() {
   const el = $id('session-list');
@@ -48,33 +90,68 @@ export async function loadSessions() {
     if (rb) rb.onclick = () => loadSessions();
     return;
   }
-  const list = d.sessions || [];
+  const list = (d.sessions || []).slice().sort((a, b) => (b.last_active || 0) - (a.last_active || 0));
   if (!list.length) {
     el.innerHTML = grp + '<div style="padding:20px 14px;color:var(--ml-text-faint);font-size:12px;text-align:center">' +
       '还没有会话，点上方 + 开始</div>';
     return;
   }
-  let h = grp;
+  const counts = {};
+  list.forEach(s => { const b = _bucketOf(s.last_active); counts[b] = (counts[b] || 0) + 1; });
+
+  let h = '';
+  let curBucket = '';
   list.forEach(s => {
-    const act = S.session && s.id === S.session.id ? 'active' : '';
-    const title = esc(s.title || '未命名会话');
-    const preview = esc((s.preview || '').slice(0, 26));
+    const bucket = _bucketOf(s.last_active);
+    if (bucket !== curBucket) {
+      curBucket = bucket;
+      h += '<div class="s-group" data-bucket="' + bucket + '">' + bucket +
+        '<span class="s-group-n">' + counts[bucket] + '</span></div>';
+    }
+    const active = S.session && s.id === S.session.id;
+    const rawTitle = s.title || '未命名会话';
+    const title = esc(rawTitle);
+    const preview = esc(String(s.preview || '').split('\n')[0].trim());
     const sid = esc(String(s.id));
-    /* 三个操作同排放在每条会话右侧：归档 / 重命名 / 删除。
-       统一用 SVG 线性图标 —— 原版用 emoji（📥✎✕），字形与基线各不相同。 */
-    const ops = '<div class="s-ops">' +
-      OP_BTN('archive', '归档（不删除，可在归档箱恢复）', '<rect x="2" y="4" width="20" height="5" rx="1"/><path d="M4 9v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/>') +
-      OP_BTN('rename', '重命名', '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>') +
-      OP_BTN('delete', '删除', '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>', ' danger') +
-      '</div>';
-    h += '<div class="session-item ' + act + '" data-sid="' + sid + '" data-act="select">' +
-      '<span class="s-dot"></span>' +
+    const when = _whenOf(s.last_active);
+    h += '<div class="session-item' + (active ? ' active' : '') + '" data-sid="' + sid + '" data-act="select"' +
+      ' role="option" aria-selected="' + (active ? 'true' : 'false') + '" tabindex="0">' +
       '<div class="s-title">' + title + '</div>' +
-      '<div class="s-meta"><span>' + (s.message_count || 0) + ' 条消息</span></div>' +
-      '<div class="s-preview">' + preview + '</div>' +
-      ops + '</div>';
+      '<div class="s-meta"><span>' + (s.message_count || 0) + ' 条消息</span>' +
+      (when ? '<span class="s-when">' + esc(when) + '</span>' : '') + '</div>' +
+      (preview ? '<div class="s-preview">' + preview + '</div>' : '') +
+      '<button type="button" class="s-more" data-more="' + sid + '" aria-haspopup="menu"' +
+      ' aria-label="更多操作：' + title + '" title="更多操作">⋯</button>' +
+      '</div>';
   });
   el.innerHTML = h;
+
+  // 行尾「⋯」→ 归档 / 重命名 / 删除，收在一枚锚点浮层里
+  el.querySelectorAll('.s-more').forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();   // 别再冒泡到列表的 data-act=select 委托上
+      const item = btn.closest('.session-item');
+      if (!item) return;
+      const sid = item.dataset.sid;
+      const name = (item.querySelector('.s-title') || {}).textContent || '会话';
+      openMenu(btn, [
+        { label: '归档', icon: IC_ARCHIVE, onSelect: () => archiveSession(sid, true) },
+        { label: '重命名', icon: IC_RENAME, onSelect: () => renameSession(sid) },
+        { label: '删除', icon: IC_DELETE, danger: true, onSelect: () => deleteSession(sid) },
+      ], { label: '会话「' + name + '」的更多操作' });
+    };
+  });
+
+  // ↑↓ / Enter：列表项本身就是一条可聚焦的 option
+  el.querySelectorAll('.session-item').forEach(item => {
+    item.onkeydown = (e) => {
+      if (e.target.closest && e.target.closest('.s-more')) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectSession(item.dataset.sid);
+      }
+    };
+  });
 }
 
 /** 归档会话（不删除数据）。归档箱在「设置 → 会话」里管理。 */
