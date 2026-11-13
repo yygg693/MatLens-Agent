@@ -9,6 +9,7 @@ import { esc, $id, toast, jget, jpost, jput, jgetSilent } from './core.js';
 import { confirmDialog } from './dialog.js';
 import {
   SKINS, applyThemePreference, normalizePreference, onSystemSchemeChange, readPreference,
+  DENSITIES, normalizeDensity, readDensity, applyDensity,
 } from './themes.js';
 
 const PROV_LABEL = {
@@ -128,8 +129,46 @@ function renderSkinGallery() {
 
 let _themeBound = false;   // bindTheme 只绑一次（loadSettings 会重入，重复绑会一次点击切两次）
 
+/** 界面密度分段控件（P1-B3-⑧）。三档：紧凑 / 标准 / 舒适。 */
+let _densityBound = false;
+function syncDensitySeg() {
+  const seg = $id('density-seg');
+  if (!seg) return;
+  const active = document.documentElement.getAttribute('data-density') || readDensity();
+  Array.prototype.forEach.call(seg.querySelectorAll('[data-density]'), (b) => {
+    const on = b.getAttribute('data-density') === active;
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+}
+
+function bindDensity() {
+  const seg = $id('density-seg');
+  if (!seg) return;
+  applyDensity(readDensity(), { persist: false });
+  syncDensitySeg();
+  if (_densityBound) return;
+  _densityBound = true;
+  seg.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-density]');
+    if (!b) return;
+    const id = applyDensity(b.getAttribute('data-density'));
+    syncDensitySeg();
+    const hit = DENSITIES.filter((d) => d.id === id)[0];
+    toast('界面密度已切换为「' + (hit ? hit.label : id) + '」');
+  });
+  seg.addEventListener('keydown', (e) => {
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    const b = e.target.closest('[data-density]');
+    if (!b) return;
+    e.preventDefault();
+    b.click();
+  });
+}
+
 function bindTheme() {
   if (!$id('skin-grid')) return;
+  bindDensity();
   _themePref = readPreference() || _themePref;
   if (_themePref !== 'system') _lastSkin = _themePref;
   // 首屏内联脚本已经按同一份偏好上过色，这里不持久化、只对齐一次状态

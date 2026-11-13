@@ -473,6 +473,32 @@ function drawPhaseDiagram(canvas, series, opts) {
   }
 }
 
+/* 空态坐标系（2026-11-13 P1-B3-⑦）。
+ * 老版本没数据时只画一个纯色矩形 + 一行字，看不出这里是"要你填数据"的图。
+ * 现在按当前模式画一组淡色网格与轴标签（曲线=2θ/强度，相图=成分/温度），
+ * 中央的可点引导由 DOM 覆盖层 #viz-empty 承担（canvas 里画按钮点不到）。 */
+function drawEmptyGrid(canvas, mode) {
+  const { ctx, w, h } = _setupCanvas(canvas);
+  const colors = {
+    grid: _cssVar('--ml-card-border', '#e2e8f0') || '#e2e8f0',
+    axis: _cssVar('--ml-text-faint', '#94a3b8') || '#94a3b8',
+    text: _cssVar('--ml-text-faint', '#94a3b8') || '#94a3b8',
+  };
+  const plot = { x: 52, y: 18, w: w - 72, h: h - 62 };
+  const isPhase = mode === 'phase';
+  const xRange = [0, isPhase ? 100 : 80];
+  const yRange = [0, isPhase ? 400 : 1000];
+  const xTicks = _niceTicks(xRange[0], xRange[1], 6);
+  const yTicks = _niceTicks(yRange[0], yRange[1], 5);
+  ctx.save();
+  ctx.globalAlpha = 0.42;   // 淡一档：它是"坐标系底纹"，不该抢过覆盖层的引导
+  _drawAxes(ctx, plot, xTicks, yTicks, xRange, yRange,
+    isPhase ? '成分 / at.%' : '2θ / °',
+    isPhase ? '温度 / ℃' : '强度 (a.u.)',
+    colors);
+  ctx.restore();
+}
+
 function renderViz() {
   const canvas = document.getElementById('viz-canvas');
   if (!canvas) return;
@@ -483,6 +509,12 @@ function renderViz() {
   if (stats) stats.innerHTML = '数据组：<b>' + VIZ.series.length + '</b> · 数据点：<b>' + totalPts + '</b>' +
     (VIZ.series.length > 1 ? ' · ' + VIZ.series.map((s, i) => '组' + (i + 1) + '=' + s.length + '点').join(' · ') : '');
   const isPhase = VIZ.mode === 'phase';
+  const empty = document.getElementById('viz-empty');
+  if (empty) empty.classList.toggle('is-hidden', totalPts > 0);
+  if (!totalPts) {
+    drawEmptyGrid(canvas, VIZ.mode);
+    return;
+  }
   const opts = {
     xLabel: isPhase ? (document.getElementById('viz-xlabel')?.value || '') : '',
     yLabel: isPhase ? (document.getElementById('viz-ylabel')?.value || '') : '',
@@ -507,7 +539,7 @@ export function initViz() {
   const renderBtn = document.getElementById('viz-render');
   if (renderBtn) renderBtn.onclick = renderViz;
   const demoBtn = document.getElementById('viz-demo');
-  if (demoBtn) demoBtn.onclick = () => {
+  const loadDemo = () => {
     const ta = document.getElementById('viz-data');
     if (VIZ.mode === 'phase') {
       ta.value = '# Pb-Sn 二元相图示意（空行分隔液相线/固相线）\n# 液相线\n0 327\n20 275\n40 225\n61.9 183\n80 200\n100 232\n\n# 固相线\n0 327\n20 183\n40 183\n61.9 183\n80 183\n100 232';
@@ -517,6 +549,15 @@ export function initViz() {
       ta.value = '# XRD 图谱示例（2θ vs 强度）\n10 120\n15 95\n20 850\n25 180\n30 200\n35 620\n40 150\n45 410\n50 130\n60 280\n70 90\n80 160';
     }
     renderViz();
+  };
+  if (demoBtn) demoBtn.onclick = loadDemo;
+  // 空态覆盖层上的两个动作（P1-B3-⑦）：载入示例 = 主位，去粘贴 = 把焦点送进文本框
+  const emptyDemo = document.getElementById('viz-empty-demo');
+  if (emptyDemo) emptyDemo.onclick = loadDemo;
+  const emptyPaste = document.getElementById('viz-empty-paste');
+  if (emptyPaste) emptyPaste.onclick = () => {
+    const ta = document.getElementById('viz-data');
+    if (ta) { ta.focus(); ta.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   };
   canvas.addEventListener('mousemove', e => {
     const rect = canvas.getBoundingClientRect();
@@ -529,5 +570,16 @@ export function initViz() {
     if (tip) tip.style.display = 'none';
     renderViz();
   });
+  /* 首屏在别的页面时这块 canvas 是 display:none，尺寸为 0——
+     _setupCanvas 会把画布压成 1×1，于是"空态坐标系"根本画不上去，
+     用户第一次切到实验页看到的只是一个纯色矩形（也就是评审里那条）。
+     这里等它真的拿到尺寸后再画一次。 */
+  if (typeof ResizeObserver !== 'undefined') {
+    let lastW = 0;
+    new ResizeObserver(() => {
+      const r = canvas.getBoundingClientRect();
+      if (r.width > 40 && Math.abs(r.width - lastW) > 2) { lastW = r.width; renderViz(); }
+    }).observe(canvas);
+  }
   renderViz();
 }

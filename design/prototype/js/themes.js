@@ -215,3 +215,44 @@ export function onSystemSchemeChange(handler) {
   mq.addListener(fn);
   return function () { mq.removeListener(fn); };
 }
+
+/* ── 界面密度（2026-11-13 P1-B3-⑧）──────────────────────
+ * 三档只改"看得见的那几处"：主列表行高、卡片内边距、正文字号。
+ * 不做 px→rem 全站重排 —— 16 套皮肤的比例是按现在的字号调的，
+ * 整体缩放会把 3px 圆角的赛博和 18px 圆角的樱粉一起弄坏。
+ * 落点是 <html data-density="compact|standard|comfortable">，
+ * 具体覆盖规则在 index.html 的 `:root[data-density=...]` 块里。 */
+export const DENSITY_KEY = 'ml-density';
+export const DENSITIES = [
+  { id: 'compact', label: '紧凑', desc: '列表一屏多看几行' },
+  { id: 'standard', label: '标准', desc: '默认比例' },
+  { id: 'comfortable', label: '舒适', desc: '行距与留白更大' },
+];
+const DENSITY_IDS = DENSITIES.map((d) => d.id);
+
+export function normalizeDensity(raw) {
+  const v = String(raw == null ? '' : raw).trim();
+  return DENSITY_IDS.indexOf(v) !== -1 ? v : 'standard';
+}
+
+export function readDensity() {
+  try {
+    return normalizeDensity(localStorage.getItem(DENSITY_KEY) || '');
+  } catch (e) {
+    return 'standard';
+  }
+}
+
+export function applyDensity(id, options) {
+  const opts = options || {};
+  const d = normalizeDensity(id);
+  document.documentElement.setAttribute('data-density', d);
+  if (opts.persist !== false) {
+    try {
+      localStorage.setItem(DENSITY_KEY, d);
+    } catch (e) {
+      /* 配额满/隐私模式：只在本次会话生效 */
+    }
+  }
+  return d;
+}

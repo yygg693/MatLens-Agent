@@ -1358,6 +1358,11 @@ function currentItems() {
     const cat = _memView.slice(4);
     return visible.filter(m => (m.category || '其他') === cat);
   }
+  // 2026-11-13 修 bug：这颗治理卡片原先点下去只是切回"全部"，等于按了没反应。
+  // 现在真的按"没有 source_type"过滤。
+  if (_memView === 'nosrc') {
+    return visible.filter(m => !m.source_type);
+  }
   return visible;
 }
 
@@ -1437,25 +1442,30 @@ function renderOverview() {
     '<div class="row"><span>全部</span><span>' + all.length + '</span></div>' +
     '<div class="bar"><div class="fill" style="width:100%;background:var(--ml-grad)"></div></div></div>' +
     catRows + extraRows + '</div>' +
+    // 治理三行（2026-11-13 P1-B3-⑥）：原来只是"数字贴纸"，看不出能不能点。
+    // 现在每条都是两行卡片：上行写计数，下行写这颗卡片点下去会发生什么。
     '<div class="mc-ov-sec"><div class="t">治理</div>' +
-    '<div class="mc-gov-item' + (_memView === 'dup' ? ' active' : '') + '" data-gov="dup"><span class="k">疑似重复</span>' +
-    '<span class="v">' + dupGroups + ' 组 / ' + dupItems + ' 条</span></div>' +
-    '<div class="mc-gov-item" data-gov="nosrc"><span class="k">无来源标记</span>' +
-    '<span class="v">' + noSrc + ' 条</span></div>' +
+    '<div class="mc-gov-item' + (_memView === 'dup' ? ' active' : '') + '" data-gov="dup" role="button" tabindex="0">' +
+    '<div class="gv-row"><span class="k">疑似重复</span><span class="v">' + dupGroups + ' 组 / ' + dupItems + ' 条</span></div>' +
+    '<div class="gv-act">' + (dupGroups ? '去合并这几组' : '去检测相似度') + '<span class="gv-arrow">→</span></div></div>' +
+    '<div class="mc-gov-item' + (_memView === 'nosrc' ? ' active' : '') + '" data-gov="nosrc" role="button" tabindex="0">' +
+    '<div class="gv-row"><span class="k">无来源标记</span><span class="v">' + noSrc + ' 条</span></div>' +
+    '<div class="gv-act">' + (noSrc ? '筛选出这些条目' : '全部都有来源') + '<span class="gv-arrow">→</span></div></div>' +
     (mergedCount ? '<div class="mc-gov-item' + (_memView === 'superseded' ? ' active' : '') +
-      '" data-gov="superseded"><span class="k">已合并</span>' +
-      '<span class="v">' + mergedCount + ' 条 · 可撤销</span></div>' : '') +
+      '" data-gov="superseded" role="button" tabindex="0">' +
+      '<div class="gv-row"><span class="k">已合并</span><span class="v">' + mergedCount + ' 条</span></div>' +
+      '<div class="gv-act">查看并撤销<span class="gv-arrow">→</span></div></div>' : '') +
     '</div>';
 
   box.querySelectorAll('.mc-ov-cat').forEach(el => {
     el.onclick = () => {
       const c = el.dataset.cat;
       _memView = c === 'all' ? 'all' : 'cat:' + c;
-      renderOverview(); renderRows();
+      renderOverview(); renderRows(); renderDetail();
     };
   });
   box.querySelectorAll('.mc-gov-item').forEach(el => {
-    el.onclick = async () => {
+    const go = async () => {
       if (el.dataset.gov === 'dup') {
         if (!_memDupGroups.length) {
           await alertDialog({
@@ -1468,10 +1478,12 @@ function renderOverview() {
       } else if (el.dataset.gov === 'superseded') {
         _memView = 'superseded';
       } else {
-        _memView = 'all';
+        _memView = 'nosrc';
       }
-      renderOverview(); renderRows();
+      renderOverview(); renderRows(); renderDetail();
     };
+    el.onclick = go;
+    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
   });
 }
 
@@ -1540,6 +1552,88 @@ function renderRows() {
   });
 }
 
+/** 右栏未选中时的内容（2026-11-13 P1-B3-⑥）。
+ *
+ * 原先这里只有两行提示文字，336px 宽的整列平白空着；
+ * 而这列本来能承载"这个库现在什么状态、最近变了什么、有什么该处理"。
+ * 现在只读统计 + 最近 5 条变更（可直接点进详情）+ 待处理建议（带动作）。
+ */
+function _renderDetailIdle(panel) {
+  const all = (_memQuery ? _memHits : _memAll).filter(m => !_memSuperseded[String(m.id)]);
+  const cats = {};
+  all.forEach(m => { const c = m.category || '其他'; cats[c] = (cats[c] || 0) + 1; });
+  const catN = Object.keys(cats).length;
+  const weekAgo = Date.now() - 7 * 864e5;
+  const fresh = all.filter(m => {
+    const t = _memTs(m);
+    return t && t >= weekAgo;
+  }).length;
+  const recent = all.slice().sort((a, b) => _memTs(b) - _memTs(a)).slice(0, 5);
+  const noSrc = all.filter(m => !m.source_type).length;
+  const dupG = _memQuery ? 0 : _memDupGroups.length;
+  const dupN = _memQuery ? 0 : _memDupGroups.reduce((s, g) => s + g.items.length, 0);
+  const merged = Object.keys(_memSuperseded).length;
+
+  panel.innerHTML =
+    '<div class="di-head">还没有选中具体条目</div>' +
+    '<div class="di-sub">下面是这个记忆库的现状。点列表里任意一条看全文、来源与相似记忆。</div>' +
+    '<div class="di-stats">' +
+    '<div class="di-stat"><div class="n">' + all.length + '</div><div class="l">条有效记忆</div></div>' +
+    '<div class="di-stat"><div class="n">' + catN + '</div><div class="l">个分类</div></div>' +
+    '<div class="di-stat"><div class="n">' + fresh + '</div><div class="l">近 7 天新增</div></div>' +
+    '</div>' +
+    (recent.length ? '<div class="mc-ov-sec"><div class="t">最近变更</div><div class="di-recent">' +
+      recent.map(m => {
+        const cat = m.category || '其他';
+        const color = CAT_COLORS[cat] || '#94a3b8';
+        return '<div class="di-rec" data-mid="' + escapeHtml(String(m.id)) + '" role="button" tabindex="0">' +
+          '<span class="di-rec-t">' + escapeHtml(memDate(m.created_at || m.updated_at) || '—') + '</span>' +
+          '<span class="di-rec-x">' + escapeHtml(String(m.memory || '').slice(0, 46)) + '</span>' +
+          '<span class="di-rec-c" style="background:' + color + '22;color:' + color + '">' + escapeHtml(cat) + '</span>' +
+          '</div>';
+      }).join('') + '</div></div>' : '') +
+    '<div class="mc-ov-sec"><div class="t">待处理建议</div><div class="di-tips">' +
+    '<div class="di-tip' + (dupG ? ' is-hot' : '') + '" data-go="dup" role="button" tabindex="0">' +
+    '<span class="k">疑似重复</span><span class="v">' + dupG + ' 组 / ' + dupN + ' 条</span>' +
+    '<span class="act">' + (dupG ? '去合并' : '去检测') + ' →</span></div>' +
+    '<div class="di-tip' + (noSrc ? ' is-hot' : '') + '" data-go="nosrc" role="button" tabindex="0">' +
+    '<span class="k">无来源标记</span><span class="v">' + noSrc + ' 条</span>' +
+    '<span class="act">' + (noSrc ? '去筛选' : '无需处理') + ' →</span></div>' +
+    (merged ? '<div class="di-tip" data-go="superseded" role="button" tabindex="0">' +
+      '<span class="k">已合并</span><span class="v">' + merged + ' 条</span>' +
+      '<span class="act">去撤销 →</span></div>' : '') +
+    '</div></div>';
+
+  panel.querySelectorAll('.di-rec').forEach(el => {
+    el.onclick = () => { _memSelected = el.dataset.mid; renderRows(); renderDetail(); };
+  });
+  panel.querySelectorAll('.di-tip').forEach(el => {
+    const go = async () => {
+      if (el.dataset.go === 'dup' && !dupG) {
+        // 没有重复时别让按钮"按了没反应"，给一句说明（与左栏一致）
+        await alertDialog({
+          title: '没有疑似重复',
+          message: '当前记忆库里没有相似度够高的重复条目，所以这一栏是空的。',
+        });
+        return;
+      }
+      if (el.dataset.go === 'nosrc' && !noSrc) return;
+      _memView = el.dataset.go;
+      renderOverview(); renderRows(); renderDetail();
+    };
+    el.onclick = go;
+    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+  });
+}
+
+/** 记忆时间的毫秒值（后端可能给 created_at 也可能只给 updated_at）。 */
+function _memTs(m) {
+  const s = m.created_at || m.updated_at;
+  if (!s) return 0;
+  const t = new Date(s).getTime();
+  return isNaN(t) ? 0 : t;
+}
+
 /** 右栏：选中记忆的详情 + 相似记忆 + 操作。 */
 function renderDetail() {
   const panel = document.getElementById('mem-detail-panel');
@@ -1547,7 +1641,7 @@ function renderDetail() {
   const items = currentItems();
   const item = _memSelected ? items.find(m => String(m.id) === _memSelected) : null;
   if (!item) {
-    panel.innerHTML = '<div class="d-empty">选中列表中任意一条记忆<br>查看完整内容、来源与相似记忆</div>';
+    _renderDetailIdle(panel);
     return;
   }
   const cat = item.category || '其他';

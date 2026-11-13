@@ -408,7 +408,7 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .session-item .s-title{font-size:13px;color:var(--ml-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:26px}
 .session-item.active .s-title{font-weight:600}
 .session-item .s-meta{font-size:11px;color:var(--ml-text-faint);margin-top:3px;display:flex;gap:8px;align-items:baseline;padding-right:18px}
-.session-item .s-meta .s-when{margin-left:auto;font-family:var(--mono);font-size:10.5px;opacity:.85;white-space:nowrap}
+.session-item .s-meta .s-when{margin-left:auto;font-family:var(--mono);font-size:11px;opacity:.85;white-space:nowrap}
 .session-item .s-preview{font-size:11px;line-height:1.45;color:var(--ml-text-faint);margin-top:3px;padding-right:18px;
   display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .s-group{font-size:10px;color:var(--ml-text-faint);padding:13px 11px 4px;letter-spacing:.14em;display:flex;align-items:center;gap:7px}
@@ -829,15 +829,24 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .k-active-dot{position:absolute;right:9px;top:50%;transform:translateY(-50%);width:6px;height:6px;
   border-radius:50%;background:var(--ml-ok);box-shadow:0 0 6px var(--ml-ok)}
 .kb-item:hover .k-active-dot{opacity:0}
-/* 文献行：双行 + 文字按钮 */
-.doc-item .d-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.doc-item .d-sub{font-size:10.5px;color:var(--ml-text-faint);font-family:var(--mono)}
-.d-ops{flex:none;display:flex;gap:4px;opacity:0;transition:opacity .14s}
-.doc-item:hover .d-ops{opacity:1}
-.d-op{padding:3px 9px;border-radius:var(--radius-s);border:1px solid var(--ml-card-border);background:none;
-  color:var(--ml-text-dim);font-size:11px;cursor:pointer;font-family:inherit;transition:all .14s;white-space:nowrap}
-.d-op:hover{background:rgba(var(--ml-sky-rgb),.14);color:var(--ml-sky);border-color:rgba(var(--ml-sky-rgb),.35)}
-.d-op-danger:hover{background:rgba(var(--ml-danger-rgb),.15);color:var(--ml-danger);border-color:rgba(var(--ml-danger-rgb),.35)}
+/* 文献行（2026-11-13 P1-B3-⑤）：61px 双行压到 52px，两行信息量反而变多——
+   第一行清洗过的标题（原文件名里的 openalex_/序号/DOI 尾巴都在 title 里保留），
+   第二行是「来源 · 年份 · 分块」；右侧操作从两枚 hover 才出现的文字按钮
+   收成常显的「⋯」锚点浮层（js/menu.js，与会话列表同一套）。 */
+.doc-item .d-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.doc-item .d-name{font-size:12.5px;color:var(--ml-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc-item .d-meta{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--ml-text-faint);
+  line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doc-item .d-meta .dm-dot{opacity:.45}
+.doc-item .d-meta .dm-src{color:var(--ml-text-dim)}
+.doc-more{flex:none;width:22px;height:22px;border:none;background:none;border-radius:var(--radius-s);
+  color:var(--ml-text-faint);font-size:13px;line-height:1;cursor:pointer;opacity:.45;
+  transition:opacity .14s,background .14s,color .14s;font-family:inherit;padding:0}
+.doc-more:hover,.doc-more:focus-visible{opacity:1;background:rgba(var(--ml-sky-rgb),.14);color:var(--ml-sky)}
+.doc-more:focus-visible{outline:2px solid var(--ml-sky);outline-offset:1px}
+/* 添加入口：文件选择器为主，「按路径导入」降级为高级入口 */
+.kb-add-actions{display:flex;align-items:center;gap:9px;margin:12px 0 4px}
+.kb-add-actions .kb-adv{margin-left:auto;font-size:11.5px;color:var(--ml-text-faint)}
 /* 添加文献 tab */
 .kb-add-row{margin-bottom:11px}
 .upload-zone-compact{display:flex;align-items:center;gap:12px;padding:16px 18px;height:auto;
@@ -1361,11 +1370,10 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .kb-main{background:var(--ml-card);border:1px solid var(--ml-card-border);border-radius:var(--radius-xl);overflow-y:auto;padding:18px;backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);-webkit-backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);box-shadow:inset 0 1px 0 var(--ml-inset)}
 .upload-zone{border:2px dashed var(--ml-card-border);border-radius:var(--radius-xl);padding:32px;text-align:center;color:var(--ml-text-faint);transition:all .3s;cursor:pointer;margin-bottom:18px}
 .upload-zone:hover{border-color:rgba(var(--ml-sky-rgb),.5);background:var(--ml-grad-soft);color:var(--ml-text)}
-.doc-item{display:flex;align-items:center;gap:11px;padding:10px 13px;border-radius:var(--radius-m);background:var(--ml-card-deep);margin-bottom:7px;font-size:12.5px;transition:transform .45s var(--ml-jelly),border-color .2s;border:1px solid transparent}
+.doc-item{display:flex;align-items:center;gap:10px;padding:7px 11px;border-radius:var(--radius-m);background:var(--ml-card-deep);margin-bottom:6px;font-size:12.5px;transition:transform .45s var(--ml-jelly),border-color .2s;border:1px solid transparent}
 .doc-item:hover{border-color:var(--ml-card-border)}
-.doc-item .d-icon{width:30px;height:30px;border-radius:var(--radius-m);display:flex;align-items:center;justify-content:center;background:rgba(var(--ml-sky-rgb),.1);color:var(--ml-sky);flex-shrink:0}
-.doc-item .d-icon svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8}
-.doc-item .d-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc-item .d-icon{width:26px;height:26px;border-radius:var(--radius-m);display:flex;align-items:center;justify-content:center;background:rgba(var(--ml-sky-rgb),.1);color:var(--ml-sky);flex-shrink:0}
+.doc-item .d-icon svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}
 .progress{height:4px;background:var(--ml-card-solid);border-radius:var(--radius-s);overflow:hidden;flex:0 0 90px}
 .progress>div{height:100%;background:var(--ml-grad);border-radius:var(--radius-s);transition:width .5s}
 
@@ -1570,7 +1578,7 @@ input,textarea,select{font-family:inherit;font-size:13px}
   display:inline-block;padding:0 .1em .04em 0;margin-right:-.1em;
   background:var(--ml-brand-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .mc-ov-hero .l{font-size:11.5px;color:var(--ml-text-faint);margin-top:3px}
-.mc-ov-sec>.t{font-size:10.5px;font-weight:700;letter-spacing:.09em;color:var(--ml-text-faint);text-transform:uppercase;margin-bottom:7px}
+.mc-ov-sec>.t{font-size:11px;font-weight:700;letter-spacing:.09em;color:var(--ml-text-faint);text-transform:uppercase;margin-bottom:7px}
 .mc-ov-cat{display:flex;flex-direction:column;gap:5px;padding:7px 9px;border-radius:var(--radius-m);cursor:pointer;transition:all .18s}
 .mc-ov-cat:hover{background:var(--ml-card)}
 .mc-ov-cat.active{background:var(--ml-grad-soft)}
@@ -1578,10 +1586,45 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .mc-ov-cat.active .row{color:var(--ml-text);font-weight:600}
 .mc-ov-cat .bar{height:3px;border-radius:var(--radius-s);background:var(--ml-ring-track);overflow:hidden}
 .mc-ov-cat .fill{height:100%;border-radius:var(--radius-s);transition:width .3s}
-.mc-gov-item{display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:8px 10px;border-radius:var(--radius-m);background:var(--ml-card);border:1px solid var(--ml-card-border);cursor:pointer;transition:all .18s;margin-bottom:6px}
-.mc-gov-item:hover{border-color:rgba(var(--ml-sky-rgb),.35)}
+/* 治理卡片（2026-11-13 P1-B3-⑥）：两行——上行计数、下行"点下去会发生什么" */
+.mc-gov-item{display:flex;flex-direction:column;align-items:stretch;gap:3px;font-size:12px;padding:8px 10px;border-radius:var(--radius-m);background:var(--ml-card);border:1px solid var(--ml-card-border);cursor:pointer;transition:all .18s;margin-bottom:6px}
+.mc-gov-item:hover{border-color:rgba(var(--ml-sky-rgb),.35);background:var(--ml-card-deep)}
+.mc-gov-item.active{border-color:rgba(var(--ml-sky-rgb),.5);background:var(--ml-grad-soft)}
+.mc-gov-item:focus-visible{outline:2px solid var(--ml-sky);outline-offset:1px}
+.mc-gov-item .gv-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .mc-gov-item .k{color:var(--ml-text-dim)}
-.mc-gov-item .v{font-weight:700;color:var(--ml-text)}
+.mc-gov-item .v{font-weight:700;color:var(--ml-text);font-family:var(--mono);font-size:11.5px}
+.mc-gov-item .gv-act{display:flex;align-items:center;gap:3px;font-size:11px;color:var(--ml-text-faint);transition:color .18s}
+.mc-gov-item:hover .gv-act{color:var(--ml-sky)}
+.mc-gov-item .gv-arrow{display:inline-block;transition:transform .18s}
+.mc-gov-item:hover .gv-arrow{transform:translateX(3px)}
+/* 右栏未选中态：本库统计 + 最近变更 + 待处理建议 */
+.mc-detail .di-head{font-size:13px;font-weight:700;color:var(--ml-text)}
+.mc-detail .di-sub{font-size:11.5px;color:var(--ml-text-faint);line-height:1.75;margin-top:4px}
+.mc-detail .di-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:2px}
+.mc-detail .di-stat{padding:9px 10px;border-radius:var(--radius-m);background:var(--ml-card);border:1px solid var(--ml-card-border)}
+.mc-detail .di-stat .n{font-size:19px;font-weight:800;line-height:1.15;color:var(--ml-text);
+  font-family:Inter,"Noto Sans SC","Microsoft YaHei",sans-serif;font-style:italic}
+.mc-detail .di-stat .l{font-size:11px;color:var(--ml-text-faint);margin-top:2px}
+.mc-detail .di-recent{display:flex;flex-direction:column;gap:3px}
+.mc-detail .di-rec{display:flex;align-items:baseline;gap:7px;padding:6px 8px;border-radius:var(--radius-m);
+  cursor:pointer;transition:background .15s}
+.mc-detail .di-rec:hover{background:var(--ml-card)}
+.mc-detail .di-rec:focus-visible{outline:2px solid var(--ml-sky);outline-offset:-1px}
+.mc-detail .di-rec-t{font-size:11px;color:var(--ml-text-faint);font-family:var(--mono);flex:none}
+.mc-detail .di-rec-x{flex:1;min-width:0;font-size:11.5px;color:var(--ml-text-dim);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-detail .di-rec-c{font-size:10px;padding:1px 6px;border-radius:var(--radius-s);flex:none}
+.mc-detail .di-tips{display:flex;flex-direction:column;gap:5px}
+.mc-detail .di-tip{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--radius-m);
+  background:var(--ml-card);border:1px solid var(--ml-card-border);cursor:pointer;transition:all .18s;font-size:11.5px}
+.mc-detail .di-tip:hover{border-color:rgba(var(--ml-sky-rgb),.35)}
+.mc-detail .di-tip:focus-visible{outline:2px solid var(--ml-sky);outline-offset:1px}
+.mc-detail .di-tip.is-hot{border-color:rgba(var(--ml-warn-rgb,255,184,77),.32)}
+.mc-detail .di-tip .k{color:var(--ml-text-dim)}
+.mc-detail .di-tip .v{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--ml-text)}
+.mc-detail .di-tip .act{color:var(--ml-text-faint);flex:none}
+.mc-detail .di-tip:hover .act{color:var(--ml-sky)}
 /* 中栏：列表 */
 .mc-list-wrap{display:flex;flex-direction:column;min-height:0}
 .mc-status{font-size:11.5px;color:var(--ml-text-faint);margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap}
@@ -1592,7 +1635,7 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .mem-row .mr-bar{width:3px;border-radius:var(--radius-s);flex-shrink:0;align-self:stretch}
 .mem-row .mr-main{flex:1;min-width:0}
 .mem-row .mr-text{font-size:12.5px;line-height:1.55;color:var(--ml-text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.mem-row .mr-meta{display:flex;align-items:center;gap:7px;margin-top:5px;font-size:10.5px;color:var(--ml-text-faint);flex-wrap:wrap}
+.mem-row .mr-meta{display:flex;align-items:center;gap:7px;margin-top:5px;font-size:11px;color:var(--ml-text-faint);flex-wrap:wrap}
 .mem-row .mr-cat{padding:1px 6px;border-radius:var(--radius-s);font-weight:700}
 .mem-row .mr-ops{display:flex;gap:2px;flex-shrink:0;align-self:center;opacity:0;transition:opacity .18s}
 .mem-row:hover .mr-ops,.mem-row.sel .mr-ops{opacity:1}
@@ -1742,8 +1785,18 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .page-main{flex:1;min-width:0;display:flex;flex-direction:column;overflow-y:auto}
 .page-main .page-head{flex-shrink:0}
 .page-main .page-head>input{min-width:200px}
-.page-side{width:252px;min-width:252px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding-right:2px}
+.page-side{width:252px;min-width:252px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding:6px 2px 0 0}
 .page-side .ps-card{flex-shrink:0}
+/* 数据可视化空态引导（P1-B3-⑦）：贴在 canvas 中央，材质与卡片一致；
+   pointer-events 只留给按钮，别把 canvas 的 hover 提示挡住。 */
+.viz-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:9px;pointer-events:none;text-align:center;padding:0 20px}
+.viz-empty.is-hidden{display:none}
+.viz-empty .ve-t{font-size:13px;font-weight:700;color:var(--ml-text)}
+.viz-empty .ve-h{font-size:11.5px;color:var(--ml-text-faint);line-height:1.7;max-width:340px}
+.viz-empty .ve-h code{font-family:var(--mono);font-size:11px;padding:1px 5px;border-radius:var(--radius-s);
+  background:var(--ml-card-solid);border:1px solid var(--ml-card-border)}
+.viz-empty .ve-acts{display:flex;gap:8px;pointer-events:auto;margin-top:2px}
 .ps-card{background:var(--ml-card);border:1px solid var(--ml-card-border);border-radius:var(--radius-xl);padding:14px;backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);-webkit-backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);box-shadow:inset 0 1px 0 var(--ml-inset)}
 /* 设置页网格：卡片双列铺满 */
 .set-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(356px,1fr));gap:16px;width:100%}
@@ -2142,6 +2195,37 @@ input,textarea,select{font-family:inherit;font-size:13px}
 /* ── 皮肤令牌 → 消费点：--ml-font / --ml-mono 允许皮肤覆盖字体栈 ── */
 
 
+/* ═══════ 界面密度（2026-11-13 P1-B3-⑧）═════════════════════════
+   三档挂在 <html data-density>，只覆盖"列表/卡片/设置行"这几处，
+   不动字号体系本身——16 套皮肤的圆角阶梯与间距是按现有比例调的，
+   整体缩放会把赛博的 3px 圆角与樱粉的 18px 圆角一起弄坏。
+   标准档不写规则 = 保持原样，所以下面只有紧凑与舒适两个块。 */
+:root[data-density="compact"] .doc-item{padding:5px 10px;gap:9px;margin-bottom:4px}
+:root[data-density="compact"] .doc-item .d-icon{width:22px;height:22px}
+:root[data-density="compact"] .mem-row{padding:7px 9px 7px 10px}
+:root[data-density="compact"] .mem-row .mr-text{-webkit-line-clamp:1;font-size:12px}
+:root[data-density="compact"] .session-item{padding:5px 6px 6px 9px}
+:root[data-density="compact"] .session-item .s-preview{display:none}
+:root[data-density="compact"] .paper-item{padding:7px 9px}
+:root[data-density="compact"] .stng-row{padding:10px 0}
+:root[data-density="compact"] .mc-ov-cat{padding:5px 8px}
+:root[data-density="compact"] .di-stat{padding:7px 9px}
+:root[data-density="compact"] .tool-tile{padding:12px}
+:root[data-density="comfortable"] .doc-item{padding:10px 12px;gap:11px;margin-bottom:8px}
+:root[data-density="comfortable"] .doc-item .d-name{font-size:13px}
+:root[data-density="comfortable"] .doc-item .d-meta{font-size:11.5px}
+:root[data-density="comfortable"] .mem-row{padding:12px 13px 12px 14px}
+:root[data-density="comfortable"] .mem-row .mr-text{font-size:13px;-webkit-line-clamp:3}
+:root[data-density="comfortable"] .mem-row .mr-meta{font-size:11.5px}
+:root[data-density="comfortable"] .session-item{padding:9px 7px 9px 9px}
+:root[data-density="comfortable"] .session-item .s-title{font-size:13.5px}
+:root[data-density="comfortable"] .session-item .s-preview{font-size:11.5px}
+:root[data-density="comfortable"] .paper-item{padding:11px 12px}
+:root[data-density="comfortable"] .stng-row{padding:17px 0}
+:root[data-density="comfortable"] .mc-ov-cat{padding:9px 10px}
+:root[data-density="comfortable"] .di-stat{padding:11px 11px}
+:root[data-density="comfortable"] .tool-tile{padding:18px}
+
 </style>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
@@ -2474,17 +2558,17 @@ input,textarea,select{font-family:inherit;font-size:13px}
 
             <div class="kb-tabpane" data-kbpane="add">
               <div class="kb-add-row">
-                <div class="upload-zone upload-zone-compact" id="upload-zone">
+                <div class="upload-zone upload-zone-compact" id="upload-zone" role="button" tabindex="0">
                   <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
-                  <div><b>拖拽文件到此处</b><span>PDF / TXT / CSV / Excel · 自动解析建立索引</span></div>
+                  <div><b>拖拽文件到此处，或点「选择文件」</b><span>PDF / TXT / Markdown / CSV / Excel · 自动解析建立索引</span></div>
                 </div>
               </div>
-              <div class="kb-import-row">
-                <span>从本地路径批量导入到</span>
-                <b id="cur-kb-name">—</b>
-                <button class="btn btn-ghost btn-sm" id="btn-kb-import">输入路径…</button>
+              <div class="kb-add-actions">
+                <button class="btn btn-primary btn-sm" id="btn-kb-pick">选择文件…</button>
+                <button class="btn btn-ghost btn-sm" id="btn-kb-import">高级：按路径导入…</button>
+                <span class="kb-adv">路径导入适合已经在磁盘上、量大的文献目录</span>
               </div>
-              <div class="kb-import-tip">支持工作区内的目录或单个文件路径，用逗号分隔多个。</div>
+              <div class="kb-import-tip">导入到 <b id="cur-kb-name">—</b> · 可多选；导入后按文件名建立分块索引，同一篇重复导入会新增副本，请先核对列表。</div>
 
               <!-- 题录导入（2026-10-16）：知网无公开 API，人工检索导出题录
                    是中文文献唯一合规入口。与上面的「全文上传」是两条不同通路，
@@ -2640,6 +2724,16 @@ input,textarea,select{font-family:inherit;font-size:13px}
           <div style="display:flex;gap:14px;flex-wrap:wrap">
             <div style="flex:1;min-width:320px;position:relative">
               <canvas id="viz-canvas" style="width:100%;height:340px;background:var(--ml-card-bg);border-radius:var(--radius-l);border:1px solid var(--ml-card-border);display:block"></canvas>
+              <!-- 无数据时的引导层（2026-11-13 P1-B3-⑦）：canvas 里画不出可点的按钮，
+                   所以引导放在 canvas 上方的 DOM 层，数据一有就隐藏。 -->
+              <div class="viz-empty" id="viz-empty">
+                <div class="ve-t">这里还没有数据</div>
+                <div class="ve-h">右上文本框每行写一组 <code>x y</code>，或先载入一份示例看它画成什么样</div>
+                <div class="ve-acts">
+                  <button class="btn btn-primary btn-sm" id="viz-empty-demo">载入示例</button>
+                  <button class="btn btn-ghost btn-sm" id="viz-empty-paste">去粘贴数据</button>
+                </div>
+              </div>
               <div id="viz-tooltip" style="position:absolute;display:none;pointer-events:none;background:var(--ml-bg);border:1px solid var(--ml-card-border);border-radius:var(--radius-s);padding:6px 10px;font-size:11px;color:var(--ml-text);box-shadow:var(--ml-shadow-float);z-index:10;white-space:nowrap"></div>
             </div>
             <div style="width:250px;flex-shrink:0;display:flex;flex-direction:column;gap:10px">
@@ -2891,6 +2985,15 @@ input,textarea,select{font-family:inherit;font-size:13px}
 #page-settings .skin-mode{font-size:9.5px;padding:1px 6px;border-radius:var(--radius-s);border:1px solid var(--ml-card-border);color:var(--ml-text-faint);}
 #page-settings .skin-card.active .skin-mode{color:var(--ml-sky);border-color:rgba(var(--ml-sky-rgb),.4);}
 #page-settings .skin-desc{font-size:11px;line-height:1.45;color:var(--ml-text-faint);}
+/* 界面密度分段控件（P1-B3-⑧）：三枚并排小按钮，走令牌材质 */
+#page-settings .density-seg{display:inline-flex;padding:2px;gap:2px;border:1px solid var(--ml-card-border);
+  border-radius:var(--radius-l);background:var(--ml-input-bg);flex:none;}
+#page-settings .density-seg button{padding:5px 12px;border:none;background:none;border-radius:calc(var(--radius-l) - 2px);
+  color:var(--ml-text-dim);font-family:inherit;font-size:12px;cursor:pointer;transition:background .16s,color .16s;}
+#page-settings .density-seg button:hover{color:var(--ml-text);}
+#page-settings .density-seg button.is-on{background:var(--ml-grad-soft);color:var(--ml-text);font-weight:600;
+  box-shadow:inset 0 1px 0 var(--ml-inset);}
+#page-settings .density-seg button:focus-visible{outline:2px solid var(--ml-sky);outline-offset:1px;}
         #page-settings .stng-status{display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:var(--radius-l);background:var(--ml-card);border:1px solid var(--ml-card-border);font-size:12.5px;color:var(--ml-text-dim);margin-bottom:6px;}
       </style>
       <div class="stng-card">
@@ -2953,6 +3056,14 @@ input,textarea,select{font-family:inherit;font-size:13px}
                   <div class="skin-follow"><span>跟随系统</span><div class="toggle" id="skin-follow" role="switch" aria-checked="false" tabindex="0"></div></div>
                 </div>
                 <div class="skin-grid" id="skin-grid" role="radiogroup" aria-label="主题皮肤"></div>
+              </div>
+              <div class="stng-row">
+                <div><div class="sr-label">界面密度</div><div class="sr-desc">紧凑 / 标准 / 舒适 · 只调列表行高与卡片留白（本地偏好）</div></div>
+                <div class="density-seg" id="density-seg" role="radiogroup" aria-label="界面密度">
+                  <button type="button" data-density="compact" role="radio" aria-checked="false">紧凑</button>
+                  <button type="button" data-density="standard" role="radio" aria-checked="true">标准</button>
+                  <button type="button" data-density="comfortable" role="radio" aria-checked="false">舒适</button>
+                </div>
               </div>
               <div class="stng-row">
                 <div><div class="sr-label">显示工具调用过程</div><div class="sr-desc">对话中展示思考与工具卡片（本地偏好）</div></div>
@@ -3360,6 +3471,11 @@ input,textarea,select{font-family:inherit;font-size:13px}
   root.setAttribute('data-skin',eff);
   root.setAttribute('data-mode',mode);
   root.setAttribute('data-theme',mode);   /* 兼容旧脚本 */
+  /* 界面密度（P1-B3-⑧）：同一段里落地，避免模块起来后再跳一次行高。 */
+  var dens='standard';
+  try{dens=localStorage.getItem('ml-density')||'standard';}catch(e){}
+  if(dens!=='compact'&&dens!=='comfortable') dens='standard';
+  root.setAttribute('data-density',dens);
 })();
 
 </script>

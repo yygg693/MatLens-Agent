@@ -16,6 +16,12 @@
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, jget, jpost, jdel, S } from './core.js';
 import { confirmDialog, promptDialog } from './dialog.js';
+import { openMenu } from './menu.js';
+
+/* 文献行「⋯」菜单的线性图标（与会话列表同一套笔画语言） */
+const IC_BOOK = '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>';
+const IC_COPY = '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>';
+const IC_DEL = '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>';
 
 /* ── 状态 ──────────────────────────────────────────────── */
 let _docFilter = '';
@@ -202,7 +208,42 @@ function renderStoreInfo() {
   box.style.display = '';
 }
 
-/** 文献行渲染（带筛选 + 操作按钮）。 */
+/** 文献行渲染（2026-11-13 P1-B3-⑤ 重做）：52px 两行 + 常显「⋯」菜单。
+ *
+ * 老版本每行只写「文件名 + N 分块」，精读/移除两枚按钮 opacity:0 只有 hover 才出现，
+ * 而文件名里塞满了机器后缀（openalex_ 前缀、引号序号、DOI 尾巴、抓取时间戳），
+ * 一列看下去除了名字什么都读不出来。现在：
+ *   · 第一行 = 清洗后的标题（原始 source 完整留在 title 里，精读抽屉也照原样显示）
+ *   · 第二行 = 来源 · 年份 · 分块数（年份从 DOI/文件名尾部解析，解析不到就不写）
+ *   · 右侧 = 常显「⋯」→ 精读全文 / 复制文件名 / 移除
+ */
+function _docTitle(source) {
+  let s = String(source || '').split(/[\\/]/).pop() || '';
+  s = s.replace(/\.(md|markdown|txt|pdf|csv|xlsx|docx)$/i, '');
+  // 前缀可能叠着来（`01_openalex_xxx`），要反复剥到干净为止
+  let guard = 0;
+  while (/^(\d{1,3}_|openalex_)/i.test(s) && guard++ < 4) {
+    s = s.replace(/^\d{1,3}_/, '').replace(/^openalex_/i, '');
+  }
+  s = s.replace(/__?10[._]\d{3,5}[._].*$/i, '');   // DOI 尾巴 -> 第二行单独显示
+  s = s.replace(/_\d{8}-\d{6}_\d+$/, '');          // OpenAlex 抓取时间戳
+  s = s.replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
+  return s || '未命名文献';
+}
+
+/** 从文件名里能确定的来源与年份——只写有证据的，不猜。 */
+function _docMeta(source) {
+  const raw = String(source || '');
+  const out = [];
+  if (/zenodo|10[._]5281/i.test(raw)) out.push({ k: 'src', v: 'Zenodo 数据集' });
+  else if (/openalex/i.test(raw)) out.push({ k: 'src', v: 'OpenAlex' });
+  else if (/^cite_|题录/i.test(raw)) out.push({ k: 'src', v: '题录导入' });
+  else out.push({ k: 'src', v: '本地文件' });
+  const ym = raw.match(/_(19|20)\d{2}_(?=\d)/);
+  if (ym) out.push({ k: 'year', v: ym[0].slice(1, 5) });
+  return out;
+}
+
 function _renderDocs(d) {
   const el = $id('doc-list');
   if (!el) return;
@@ -222,35 +263,54 @@ function _renderDocs(d) {
   }
 
   el.innerHTML = list.map(doc => {
-    const name = String(doc.source || '未知来源').split(/[\\/]/).pop();
+    const raw = String(doc.source || '');
+    const title = esc(_docTitle(raw));
+    const meta = _docMeta(raw).map(m => '<span' + (m.k === 'src' ? ' class="dm-src"' : '') + '>' + esc(m.v) + '</span>')
+      .concat(['<span>' + (doc.chunks || 0) + ' 分块</span>']).join('<span class="dm-dot">·</span>');
     const id = esc(String(doc.id));
     return '<div class="doc-item" data-docid="' + id + '">' +
       '<span class="d-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>' +
-      '<div class="d-main"><div class="d-name" title="' + esc(doc.source || '') + '">' + esc(name) + '</div>' +
-      '<div class="d-sub">' + (doc.chunks || 0) + ' 分块</div></div>' +
-      '<div class="d-ops">' +
-        '<button class="d-op" data-act="read" title="精读全文">精读</button>' +
-        '<button class="d-op d-op-danger" data-act="del" title="从库中移除（不删磁盘文件）">移除</button>' +
-      '</div></div>';
+      '<div class="d-main"><div class="d-name" title="' + esc(raw) + '">' + title + '</div>' +
+      '<div class="d-meta">' + meta + '</div></div>' +
+      '<button type="button" class="doc-more" data-more="' + id + '" aria-haspopup="menu"' +
+      ' aria-label="文献操作：' + title + '" title="更多操作">⋯</button>' +
+      '</div>';
   }).join('');
 
   el.querySelectorAll('.doc-item').forEach(row => {
     const id = row.dataset.docid;
-    row.querySelector('[data-act="read"]').onclick = () => openDocReader(id);
-    row.querySelector('[data-act="del"]').onclick = async () => {
+    row.querySelector('.doc-more').onclick = (ev) => {
+      ev.stopPropagation();
       const doc = _docCache.find(x => String(x.id) === id);
       const nm = doc ? String(doc.source || '').split(/[\\/]/).pop() : id;
-      if (!(await confirmDialog({
-        title: '从知识库移除「' + nm + '」？',
-        message: '这篇文献的 ' + ((doc && doc.chunks) || 0) + ' 个分块索引会被删除，磁盘上的原文件不受影响。',
-        okText: '移除',
-        danger: true,
-      }))) return;
-      try {
-        const r = await jdel('/api/kb/' + encodeURIComponent(S.kb.name) + '/documents/' + encodeURIComponent(id));
-        if (r && r.ok) { toast('已移除 ' + nm + '（移除 ' + r.removed_chunks + ' 个分块）', 'ok'); loadDocs(S.kb.name); loadKb(); }
-        else toast('移除失败', 'err');
-      } catch (err) { toast('移除失败：' + (err.message || err), 'err'); }
+      openMenu(ev.currentTarget, [
+        { label: '精读全文', icon: IC_BOOK, onSelect: () => openDocReader(id) },
+        {
+          label: '复制文件名', icon: IC_COPY, onSelect: () => {
+            const done = () => toast('已复制文件名', 'ok');
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(nm).then(done).catch(() => toast('复制失败：浏览器拒绝访问剪贴板', 'err'));
+              } else { toast('当前浏览器不支持剪贴板', 'err'); }
+            } catch (e) { toast('复制失败：' + (e.message || e), 'err'); }
+          },
+        },
+        {
+          label: '移除', danger: true, icon: IC_DEL, onSelect: async () => {
+            if (!(await confirmDialog({
+              title: '从知识库移除「' + nm + '」？',
+              message: '这篇文献的 ' + ((doc && doc.chunks) || 0) + ' 个分块索引会被删除，磁盘上的原文件不受影响。',
+              okText: '移除',
+              danger: true,
+            }))) return;
+            try {
+              const r = await jdel('/api/kb/' + encodeURIComponent(S.kb.name) + '/documents/' + encodeURIComponent(id));
+              if (r && r.ok) { toast('已移除 ' + nm + '（移除 ' + r.removed_chunks + ' 个分块）', 'ok'); loadDocs(S.kb.name); loadKb(); }
+              else toast('移除失败', 'err');
+            } catch (err) { toast('移除失败：' + (err.message || err), 'err'); }
+          },
+        },
+      ], { label: '文献「' + _docTitle(nm) + '」的操作' });
     };
   });
 }
@@ -352,30 +412,33 @@ export async function createKb() {
   } else toast('创建失败：' + ((d && (d.detail || d.error)) || '未知错误'), 'err');
 }
 
+/** 逐个上传并建索引（文件选择器与拖拽共用这一条通路）。 */
+export async function uploadKbFiles(files) {
+  if (!S.kb) { toast('请先选择知识库'); return; }
+  if (!files || !files.length) return;
+  toast('正在上传并索引 ' + files.length + ' 个文件…');
+  let ok = 0, fail = 0;
+  for (const f of files) {
+    try {
+      const fd = new FormData();
+      fd.append('file', f);
+      const r = await fetch('/api/kb/' + encodeURIComponent(S.kb.name) + '/documents',
+        { method: 'POST', body: fd });
+      const d = await r.json().catch(() => ({}));
+      if (d && d.ok !== false) ok++; else fail++;
+    } catch (e) { fail++; }
+  }
+  toast('完成：成功 ' + ok + ' 篇' + (fail ? ('，失败 ' + fail + ' 篇') : ''), fail ? 'err' : 'ok');
+  loadKb(); loadDocs(S.kb.name);
+}
+
 export function pickUpload() {
   if (!S.kb) { toast('请先选择知识库'); return; }
   const fi = document.createElement('input');
   fi.type = 'file';
   fi.multiple = true;
   fi.accept = '.pdf,.txt,.md,.csv,.xlsx,.xls,.docx';
-  fi.onchange = async () => {
-    const files = Array.from(fi.files || []);
-    if (!files.length) return;
-    toast('正在上传并索引 ' + files.length + ' 个文件…');
-    let ok = 0, fail = 0;
-    for (const f of files) {
-      try {
-        const fd = new FormData();
-        fd.append('file', f);
-        const r = await fetch('/api/kb/' + encodeURIComponent(S.kb.name) + '/documents',
-          { method: 'POST', body: fd });
-        const d = await r.json().catch(() => ({}));
-        if (d && d.ok !== false) ok++; else fail++;
-      } catch (e) { fail++; }
-    }
-    toast('完成：成功 ' + ok + ' 篇' + (fail ? ('，失败 ' + fail + ' 篇') : ''), fail ? 'err' : 'ok');
-    loadKb(); loadDocs(S.kb.name);
-  };
+  fi.onchange = () => uploadKbFiles(Array.from(fi.files || []));
   fi.click();
 }
 

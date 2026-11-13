@@ -24,7 +24,7 @@ import {
   archiveSession,
 } from './sessions.js';
 import {
-  loadKb, switchKb, loadDocs, createKb, pickUpload, queryKb,
+  loadKb, switchKb, loadDocs, createKb, pickUpload, uploadKbFiles, queryKb,
   switchKbTab, filterDocs, importByPaths, closeDocReader,
   loadSources, bindKbCloud,
 } from './kb.js';
@@ -209,7 +209,7 @@ function bindEvents() {
 
   bindToolsPage();
 
-  // KB 上传拖拽
+  // KB 上传：拖拽（多文件）与「选择文件…」按钮走同一条上传通路
   const uz = $id('upload-zone');
   if (uz) {
     uz.addEventListener('dragover', e => { e.preventDefault(); uz.style.borderColor = 'var(--ml-sky)'; });
@@ -217,18 +217,12 @@ function bindEvents() {
     uz.addEventListener('drop', async e => {
       e.preventDefault(); uz.style.borderColor = '';
       if (!S.kb) { toast('请先选择知识库'); return; }
-      if (!e.dataTransfer.files.length) return;
-      const fd = new FormData();
-      fd.append('file', e.dataTransfer.files[0]);
-      toast('正在导入 …');
-      try {
-        const r = await fetch('/api/kb/' + encodeURIComponent(S.kb.name) + '/documents', { method: 'POST', body: fd });
-        const d = await r.json().catch(() => ({}));
-        if (d && d.ok) { toast('导入成功', 'ok'); loadDocs(S.kb.name); loadKb(); }
-        else toast('导入失败：' + ((d && d.detail) || JSON.stringify(d).slice(0, 120)), 'err');
-      } catch (err) { toast('导入异常：' + err.message, 'err'); }
+      const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+      if (files.length) uploadKbFiles(files);
     });
   }
+  const kbPick = $id('btn-kb-pick');
+  if (kbPick) kbPick.addEventListener('click', () => pickUpload());
 
   // 导航：点击「智能对话」保留当前会话（2026-11-13 改）
   // 原先这里调 newSession()，等于"去知识库查完东西回来上下文就没了"。
