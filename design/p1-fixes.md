@@ -10,7 +10,7 @@
 | B1 交互主线 | ① 导航不再清会话 ② 删课题后步骤条重置 ③ 论文左列信息质量 | 已完成、已验证 |
 | B2 列表规模 | ④ 会话列表分组 / 相对时间 / 单枚「⋯」 | 已完成、已验证 |
 | B3 空态与可读性 | ⑤ 知识库行密度 ⑥ 记忆右栏空态 ⑦ 实验页空态 ⑧ 字号与界面密度 | 已完成、已验证 |
-| B4 可达性 | ⑨ 键盘可达 + aria-current + 焦点陷阱 | 未开始 |
+| B4 可达性 | ⑨ 键盘可达 + aria-current + 焦点陷阱 | 已完成、已验证 |
 
 ---
 
@@ -128,5 +128,26 @@
 - 记忆右栏的"最近变更"取的是 `created_at`（后端没有单独的回写/编辑时间），所以"最近变更"实际是"最近新增 + 有 updated_at 的按它排"，语义上略窄于字面。
 - 实验页空态示例数据的坐标系范围是固定的示意值（2θ 0–80 / 强度 0–1000、成分 0–100 / 温度 0–400），不是按数据自适应——因为没有数据可自适应。
 - 界面密度目前不作用于对话流与论文主面板（那两处行高由内容自身决定），后续若要做，得先给它们抽出行高令牌。
+
+---
+
+## B4 键盘可达（已完成）
+
+### ⑨ 只能鼠标用：导航不是按钮、浮层不锁焦点、列表不会动
+
+- **症状**：一级导航是 `div`，Tab 走不到、键盘切不了页；对话框和文献精读抽屉打开后 Tab 会跑到背后的页面上，关掉后焦点掉到 `body`；会话历史 / 文献列表 / 记忆行只能用鼠标点。
+- **改法**：
+  - **导航**：6 枚 `.nav-item` 由 `div` 改 `button`，补 `background:none;border:0;font-family/size:inherit;text-align:left;width:100%`（外观实测不变：仍 37px 高、14px 字、图标 17px），加 `:focus-visible` 令牌描边；静态标记给 chat 项写 `aria-current="page"`，`setPage()` 每页重写，`bindShell()` 启动时再兜一次。
+  - **焦点陷阱**：`core.js` 新增两个通用工具 —— `rovingKeys(container, sel)`（↑↓/Home/End 在列表内移动焦点，滚到可见）与 `trapFocus(container)`（Tab/Shift+Tab 在容器内循环，返回 `release()` 把焦点还给打开它的元素）。对话框在既有 keydown 里补了 Tab 分支（不引第三方 focus-trap，零构建下自写最小实现）；精读抽屉用 `trapFocus()`，并在 markup 上补 `role="dialog" aria-modal="true" tabindex="-1"`。
+  - **列表**：会话行（早已有 Enter/空格）补 `rovingKeys`；文献行加 `tabindex="0" role="button"` + Enter 开精读 + `rovingKeys`；记忆行加 `tabindex="0" role="button"` + Enter/空格选中 + `rovingKeys`。三处 `rovingKeys` 都用 `data-keys` 守卫，重渲染不重复绑定。
+- **验证**（`b4_check.py`，26 条全 PASS）：导航全为 `BUTTON` 且 `tabIndex 0`；焦点在「知识库」按 Enter 真切页且 `aria-current` 跟随；会话列表 ↓/↓/Home/End 焦点正确移动、Enter 选中并高亮；`⋯` 菜单可开；删除对话框打开后 Tab 连按 6 次不跑出、Shift+Tab 从末项绕回首项、Esc 关闭且焦点回到 `⋯`、取消后会话未被删；文献行 ↓ 下移、Enter 开抽屉、抽屉内 Tab 不出界、Esc 关闭且焦点回到文献行；记忆行 ↓/Enter 选中且右栏出详情。
+- **回归**：`b3_check.py` / `b3_density.py` / `p12_sessions.py` / `p11_b1_check.py` 全 PASS；`--lint` 通过；`paper/bloom/mist/cyber` 四套 audit 低对比 0；contact-sheet 已复原 1962×1394。
+
+### B4 的取舍与遗留
+
+- 列表里的 `rovingKeys` 只处理 ↑↓/Home/End，没有做"输入首字母跳转"（会话/文献都是中文标题，拼音首字母索引需要额外词表，收益不成比例）。
+- 焦点陷阱只管 Tab 循环，不做 `inert`/`aria-hidden` 把背景置灰——零构建下要手动维护"哪些兄弟节点该 inert"，容易漏；当前实现已能让焦点不逃逸，屏幕阅读器的背景可读性属于后续 P2。
+- 没做快捷键面板（⌘K）——那是 P2 里的独立条目，和本批的"可达性"分开。
+
 
 

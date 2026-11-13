@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════
  * MatLens 前端 · sessions.js（会话列表 / 历史消息回放 / 新建/重命名/删除）
  * ═══════════════════════════════════════════════════════════════ */
-import { esc, $id, toast, renderMarkdown, jget, jpost, jput, jdel, S, TOOL_ICON } from './core.js';
+import { esc, $id, toast, renderMarkdown, jget, jpost, jput, jdel, S, TOOL_ICON, rovingKeys } from './core.js';
 import { confirmDialog, promptDialog } from './dialog.js';
 import { openMenu } from './menu.js';
 
@@ -152,6 +152,10 @@ export async function loadSessions() {
       }
     };
   });
+  if (!el.getAttribute('data-keys')) {
+    rovingKeys(el, '.session-item');
+    el.setAttribute('data-keys', '1');
+  }
 }
 
 /** 归档会话（不删除数据）。归档箱在「设置 → 会话」里管理。 */

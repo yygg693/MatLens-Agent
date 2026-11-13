@@ -14,7 +14,7 @@
  *  4. **存储信息可视化**：stats().dir / 向量后端 / 占用此前从不展示。
  *  5. 保留并接齐：删库、删单篇、精读抽屉、本地路径批量导入、top_k 可调。
  * ═══════════════════════════════════════════════════════════════ */
-import { esc, $id, toast, jget, jpost, jdel, S } from './core.js';
+import { esc, $id, toast, jget, jpost, jdel, S, rovingKeys, trapFocus } from './core.js';
 import { confirmDialog, promptDialog } from './dialog.js';
 import { openMenu } from './menu.js';
 
@@ -262,13 +262,13 @@ function _renderDocs(d) {
     return;
   }
 
-  el.innerHTML = list.map(doc => {
-    const raw = String(doc.source || '');
+  el.innerHTML = list.map(doc => {    const raw = String(doc.source || '');
     const title = esc(_docTitle(raw));
     const meta = _docMeta(raw).map(m => '<span' + (m.k === 'src' ? ' class="dm-src"' : '') + '>' + esc(m.v) + '</span>')
       .concat(['<span>' + (doc.chunks || 0) + ' 分块</span>']).join('<span class="dm-dot">·</span>');
     const id = esc(String(doc.id));
-    return '<div class="doc-item" data-docid="' + id + '">' +
+    return '<div class="doc-item" data-docid="' + id + '" tabindex="0" role="button"' +
+      ' aria-label="精读文献：' + title + '">' +
       '<span class="d-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>' +
       '<div class="d-main"><div class="d-name" title="' + esc(raw) + '">' + title + '</div>' +
       '<div class="d-meta">' + meta + '</div></div>' +
@@ -279,6 +279,11 @@ function _renderDocs(d) {
 
   el.querySelectorAll('.doc-item').forEach(row => {
     const id = row.dataset.docid;
+    row.onkeydown = (ev) => {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      openDocReader(id);
+    };
     row.querySelector('.doc-more').onclick = (ev) => {
       ev.stopPropagation();
       const doc = _docCache.find(x => String(x.id) === id);
@@ -313,6 +318,11 @@ function _renderDocs(d) {
       ], { label: '文献「' + _docTitle(nm) + '」的操作' });
     };
   });
+  // 键盘：列表内 ↑↓ 移动焦点（只绑一次，重渲染不用重绑）
+  if (!el.getAttribute('data-keys')) {
+    rovingKeys(el, '.doc-item');
+    el.setAttribute('data-keys', '1');
+  }
 }
 
 export async function switchKb(name) {
@@ -336,15 +346,19 @@ export async function loadDocs(name) {
 }
 
 /* ── 文献精读抽屉 ────────────────────────────────────── */
+let _readerRelease = null;   // 抽屉打开时的 Tab 焦点陷阱（P1-⑨）
+
 export async function openDocReader(docId) {
   const mask = $id('kb-read-mask'), panel = $id('kb-read-panel');
   const body = $id('kb-read-body'), title = $id('kb-read-title'), sub = $id('kb-read-sub');
   if (!panel || !mask) return;
+  if (_readerRelease) { _readerRelease(); _readerRelease = null; }
   mask.classList.add('show');
   panel.classList.add('show');
   body.innerHTML = '<div class="kb-read-loading">加载全文…</div>';
   title.textContent = '文献';
   sub.textContent = '';
+  _readerRelease = trapFocus(panel);
   try {
     const d = await jget('/api/kb/' + encodeURIComponent(S.kb.name) + '/documents/' + encodeURIComponent(docId));
     if (!d) throw new Error('无返回');
@@ -359,12 +373,15 @@ export async function openDocReader(docId) {
     body.innerHTML = '<div class="kb-read-loading" style="color:var(--ml-danger)">加载失败：' +
       esc(e.message || e) + '</div>';
   }
+  // 焦点落到抽屉本身（可滚动，读全文用键盘也能翻）
+  try { panel.focus(); } catch (e) { /* ignore */ }
 }
 
 export function closeDocReader() {
   const mask = $id('kb-read-mask'), panel = $id('kb-read-panel');
   if (mask) mask.classList.remove('show');
   if (panel) panel.classList.remove('show');
+  if (_readerRelease) { _readerRelease(); _readerRelease = null; }
 }
 
 /* ── 本地导入 ────────────────────────────────────────── */

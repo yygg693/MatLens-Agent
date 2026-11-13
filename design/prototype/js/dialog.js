@@ -119,6 +119,17 @@ function show(kind, opts) {
     _open = finish;
 
     const onKey = (e) => {
+      if (e.key === 'Tab') {
+        // 焦点陷阱：Tab 只在对话框内循环，不跑到背后的页面上（P1-⑨）
+        const f = Array.prototype.slice.call(d.card.querySelectorAll('button, input, [href], select, textarea'))
+          .filter((el) => !el.disabled && el.getAttribute('tabindex') !== '-1');
+        if (!f.length) return;
+        const first = f[0], last = f[f.length - 1];
+        if (!d.card.contains(document.activeElement)) { e.preventDefault(); first.focus(); return; }
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        return;
+      }
       if (e.key === 'Escape') { e.preventDefault(); finish(kind === 'prompt' ? null : false); }
       else if (e.key === 'Enter') {
         // 输入框里的 Enter 也当确认；textarea 不存在于此，放心拦

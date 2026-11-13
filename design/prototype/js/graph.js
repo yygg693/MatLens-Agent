@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════
  * MatLens 前端 · graph.js（记忆侧栏 / 知识图谱 / 记忆管理页）
  * ═══════════════════════════════════════════════════════════════ */
-import { esc, $id, toast, jget, jpost, jdel } from './core.js';
+import { esc, $id, toast, jget, jpost, jdel, rovingKeys } from './core.js';
 import { confirmDialog, alertDialog } from './dialog.js';
 
 /* ── 右侧记忆侧栏 ─────────────────────────────────────── */
@@ -1498,7 +1498,8 @@ function rowHtml(m) {
   if (_memSuperseded[String(m.id)]) meta.push('<span style="color:var(--ml-warn)">已合并</span>');
   const sel = String(m.id) === _memSelected ? ' sel' : '';
   const idEsc = escapeHtml(String(m.id || ''));
-  return '<div class="mem-row' + sel + '" data-mid="' + idEsc + '">' +
+  return '<div class="mem-row' + sel + '" data-mid="' + idEsc + '" tabindex="0" role="button"' +
+    ' aria-label="查看记忆详情：' + escapeHtml(String(m.memory || '').slice(0, 40)) + '">' +
     '<span class="mr-bar" style="background:' + color + '"></span>' +
     '<div class="mr-main"><div class="mr-text">' + escapeHtml(m.memory) + '</div>' +
     '<div class="mr-meta">' + meta.join('') + '</div></div>' +
@@ -1536,7 +1537,16 @@ function renderRows() {
   list.innerHTML = html;
   list.querySelectorAll('.mem-row').forEach(el => {
     el.onclick = () => { _memSelected = el.dataset.mid; renderRows(); renderDetail(); };
+    el.onkeydown = (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      el.click();
+    };
   });
+  if (!list.getAttribute('data-keys')) {
+    rovingKeys(list, '.mem-row');
+    list.setAttribute('data-keys', '1');
+  }
   list.querySelectorAll('[data-merge-keep]').forEach(btn => {
     btn.onclick = (ev) => { ev.stopPropagation(); mergeGroup(btn.dataset.mergeKeep); };
   });

@@ -64,6 +64,10 @@ export function filterSessionList(q) {
 /* ── 绑定 ───────────────────────────────────────────────── */
 export function bindShell() {
   // 1) 导航
+  // 首屏 active 项补 aria-current（静态标记只在 chat 上写了一份，切页由 setPage 维护）
+  document.querySelectorAll('.nav-item.active').forEach((n) => {
+    if (n.dataset.page) n.setAttribute('aria-current', 'page');
+  });
   document.querySelectorAll('.nav-item').forEach(it => {
     if (!it.dataset.page) return;
     it.addEventListener('click', () => {

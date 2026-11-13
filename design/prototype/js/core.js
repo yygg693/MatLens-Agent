@@ -499,6 +499,60 @@ export function initResponsiveDrawer() {
   applyBreakpoint();
 }
 
+/* ═══════════ 键盘可达：列表 ↑↓ 与焦点陷阱（2026-11-13 P1-⑨）═══════════
+ * 这两件事以前没有：列表行只能用鼠标点，浮层（对话框/精读抽屉）打开后
+ * Tab 会跑到背后的页面上去，关掉后焦点落到 body。零构建下不引第三方
+ * focus-trap，自己写最小实现即可。 */
+
+/** 列表内 ↑↓ 移动焦点（Home/End 到两端）。只在容器里有可聚焦行时生效。 */
+export function rovingKeys(container, itemSelector) {
+  if (!container) return;
+  const sel = itemSelector || '[role="option"],[role="button"]';
+  container.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
+    const items = Array.prototype.filter.call(
+      container.querySelectorAll(sel),
+      (el) => el.getAttribute('tabindex') !== '-1' && !el.hasAttribute('disabled')
+    );
+    if (!items.length) return;
+    const cur = items.indexOf(document.activeElement);
+    let next;
+    if (cur === -1) next = items[0];
+    else if (e.key === 'Home') next = items[0];
+    else if (e.key === 'End') next = items[items.length - 1];
+    else next = items[Math.max(0, Math.min(items.length - 1, cur + (e.key === 'ArrowDown' ? 1 : -1)))];
+    if (!next || next === document.activeElement) {
+      if (cur === -1) { e.preventDefault(); items[0].focus(); }
+      return;
+    }
+    e.preventDefault();
+    try { next.focus(); next.scrollIntoView({ block: 'nearest' }); } catch (err) { /* ignore */ }
+  });
+}
+
+/** 把 Tab 焦点圈在 container 里，返回 release()（关掉浮层时调用，焦点回到原处）。 */
+export function trapFocus(container) {
+  if (!container) return function () {};
+  const prev = document.activeElement;
+  const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),' +
+    'textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  const onKey = (e) => {
+    if (e.key !== 'Tab') return;
+    const f = Array.prototype.slice.call(container.querySelectorAll(FOCUSABLE))
+      .filter((el) => el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (!container.contains(document.activeElement)) { e.preventDefault(); first.focus(); return; }
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+  document.addEventListener('keydown', onKey, true);
+  return function release() {
+    document.removeEventListener('keydown', onKey, true);
+    try { if (prev && prev.focus) prev.focus(); } catch (e) { /* ignore */ }
+  };
+}
+
 /* ── 暴露给 index.html 内联脚本（内联 onclick / 事件处理器引用） ── */
 export function exposeGlobals() {
   window.esc = esc;
