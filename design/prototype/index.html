@@ -3459,7 +3459,18 @@ input,textarea,select{font-family:inherit;font-size:13px}
 #page-settings .skin-name{font-size:12.5px;font-weight:600;color:var(--ml-text);}
 #page-settings .skin-mode{font-size:9.5px;padding:1px 6px;border-radius:var(--radius-s);border:1px solid var(--ml-card-border);color:var(--ml-text-faint);}
 #page-settings .skin-card.active .skin-mode{color:var(--ml-sky);border-color:rgba(var(--ml-sky-rgb),.4);}
-#page-settings .skin-desc{font-size:11px;line-height:1.45;color:var(--ml-text-faint);}
+#page-settings .skin-desc{font-size:11px;line-height:1.45;color:var(--ml-text-faint);display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden;min-height:2.9em;}
+/* 皮肤卡迷你样张：用该皮肤的 3 个主色拼一块「侧栏 + 卡片 + 强调块」的示意（P2-8） */
+#page-settings .skin-mini{position:relative;height:38px;border-radius:var(--radius-m);overflow:hidden;
+  background:var(--sm-bg);border:1px solid var(--ml-card-border);}
+#page-settings .skin-mini .sm-rail{position:absolute;left:0;top:0;bottom:0;width:26%;
+  background:linear-gradient(180deg,var(--sm-fg),transparent 92%);opacity:.22;}
+#page-settings .skin-mini .sm-card{position:absolute;left:32%;right:9%;top:18%;height:40%;
+  background:var(--sm-fg);opacity:.13;border:1px solid var(--sm-fg);border-color:color-mix(in srgb,var(--sm-fg) 34%,transparent);
+  border-radius:var(--radius-s);}
+#page-settings .skin-mini .sm-pill{position:absolute;left:32%;top:66%;width:34%;height:16%;
+  background:var(--sm-ac);opacity:.42;border-radius:100px;}
 /* 界面密度分段控件（P1-B3-⑧）：三枚并排小按钮，走令牌材质 */
 #page-settings .density-seg{display:inline-flex;padding:2px;gap:2px;border:1px solid var(--ml-card-border);
   border-radius:var(--radius-l);background:var(--ml-input-bg);flex:none;}

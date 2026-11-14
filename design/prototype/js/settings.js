@@ -96,11 +96,17 @@ function renderSkinGallery() {
   if (!grid.getAttribute('data-built')) {
     grid.innerHTML = SKINS.map((s) => {
       const swatch = s.swatch.map((c) => '<i style="background:' + c + '"></i>').join('');
+      // 迷你样张（2026-11-14）：只用这 3 个色做一块"侧栏 + 卡片 + 强调块"的示意，
+      // 比纯色条更像一个界面，又不至于给 16 套皮肤各写一遍 CSS。
+      const mini = '<span class="skin-mini" aria-hidden="true" style="--sm-bg:' + s.swatch[0] +
+        ';--sm-fg:' + s.swatch[1] + ';--sm-ac:' + s.swatch[2] + '">' +
+        '<span class="sm-rail"></span><span class="sm-card"></span><span class="sm-pill"></span></span>';
       return '<button type="button" class="skin-card" data-skin="' + s.id + '" role="radio" aria-checked="false">' +
         '<span class="skin-swatch" aria-hidden="true">' + swatch + '</span>' +
+        mini +
         '<span class="skin-meta"><span class="skin-name">' + esc(s.label) + '</span>' +
         '<span class="skin-mode">' + (s.mode === 'light' ? '浅色' : '深色') + '</span></span>' +
-        '<span class="skin-desc">' + esc(s.desc) + '</span></button>';
+        '<span class="skin-desc" title="' + esc(s.desc) + '">' + esc(s.desc) + '</span></button>';
     }).join('');
     grid.setAttribute('data-built', '1');
 
