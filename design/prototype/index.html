@@ -1640,6 +1640,82 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .p-ref-msg.ok{color:var(--ml-ok)}
 .p-ref-msg.bad{color:var(--ml-danger)}
 .p-ref-msg.busy{color:var(--ml-warn)}
+
+/* ═══ 引用审计 / 图件抽屉（P2-2b · 2026-11-14） ═══
+   与工具抽屉同一套材质：遮罩 --ml-scrim、面板 --ml-card-solid、阶梯圆角与
+   阴影走令牌，16 套皮肤自动跟随。 */
+.ca-mask{position:fixed;inset:0;background:var(--ml-scrim);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  z-index:1180;display:flex;justify-content:flex-end;opacity:0;transition:opacity .22s}
+.ca-mask.show{opacity:1}
+.ca-drawer{width:min(620px,94vw);height:100%;display:flex;flex-direction:column;background:var(--ml-card-solid);
+  border-left:1px solid var(--ml-card-border);box-shadow:var(--ml-shadow-modal);
+  transform:translateX(26px);transition:transform .28s var(--ml-jelly);backdrop-filter:blur(var(--ml-glass-blur));
+  -webkit-backdrop-filter:blur(var(--ml-glass-blur))}
+.ca-mask.show .ca-drawer{transform:none}
+.ca-head{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--ml-card-border)}
+.ca-title{font-size:15px;font-weight:700;line-height:1.3}
+.ca-sub{font-size:11.5px;color:var(--ml-text-faint);margin-top:4px;line-height:1.5}
+.ca-x{margin-left:auto;width:26px;height:26px;flex:none;padding:0;font:14px/1 inherit;color:var(--ml-text-faint);
+  background:transparent;border:0;border-radius:var(--radius-m);cursor:pointer}
+.ca-x:hover{color:var(--ml-text);background:var(--ml-card-deep)}
+.ca-stats{display:flex;gap:8px;padding:12px 18px 0;flex-wrap:wrap}
+.ca-stat{flex:1;min-width:96px;padding:9px 11px;border:1px solid var(--ml-card-border);border-radius:var(--radius-l);
+  background:var(--ml-card-deep)}
+.ca-stat b{display:block;font:700 17px/1.1 var(--mono);color:var(--ml-text)}
+.ca-stat span{font-size:10.5px;color:var(--ml-text-faint)}
+.ca-stat.warn b{color:var(--ml-warn)}
+.ca-stat.bad b{color:var(--ml-danger)}
+.ca-issues{display:flex;flex-wrap:wrap;gap:6px;padding:10px 18px 0}
+.ca-bad,.ca-warn,.ca-ok{font-size:10.5px;padding:3px 9px;border-radius:var(--radius-m);border:1px solid}
+.ca-bad{color:var(--ml-danger);border-color:rgba(var(--ml-danger-rgb),.4);background:rgba(var(--ml-danger-rgb),.1)}
+.ca-warn{color:var(--ml-warn);border-color:rgba(var(--ml-warn-rgb),.4);background:rgba(var(--ml-warn-rgb),.1)}
+.ca-ok{color:var(--ml-ok);border-color:rgba(var(--ml-ok-rgb),.4);background:rgba(var(--ml-ok-rgb),.1)}
+.ca-note{margin:8px 18px 0;padding:8px 11px;font-size:11.5px;line-height:1.65;color:var(--ml-text-dim);
+  background:var(--ml-card-deep);border:1px solid var(--ml-card-border);border-left:3px solid var(--ml-warn);border-radius:var(--radius-m)}
+.ca-note.bad{border-left-color:var(--ml-danger);color:var(--ml-text)}
+.ca-body{flex:1;overflow-y:auto;padding:10px 12px 16px;display:flex;flex-direction:column;gap:6px}
+.ca-row{display:flex;align-items:flex-start;gap:10px;padding:9px 10px;border-radius:var(--radius-m);
+  border:1px solid var(--ml-card-border);background:var(--ml-card)}
+.ca-row.ok{border-left:3px solid rgba(var(--ml-ok-rgb),.55)}
+.ca-row.warn{border-left:3px solid rgba(var(--ml-warn-rgb),.6);background:rgba(var(--ml-warn-rgb),.05)}
+.ca-row.bad{border-left:3px solid rgba(var(--ml-danger-rgb),.6);background:rgba(var(--ml-danger-rgb),.05)}
+.ca-ix{flex:none;min-width:22px;height:22px;display:flex;align-items:center;justify-content:center;
+  font:700 11px/1 var(--mono);color:var(--ml-accent);background:rgba(var(--ml-sky-rgb),.1);
+  border:1px solid rgba(var(--ml-sky-rgb),.28);border-radius:100px}
+.ca-main{min-width:0;flex:1}
+.ca-t{font-size:12.5px;font-weight:600;line-height:1.4}
+.ca-m{font:11px/1.55 var(--mono);color:var(--ml-text-faint);margin-top:3px;word-break:break-word}
+.ca-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.ca-tag{font-size:10px;padding:2px 7px;border-radius:var(--radius-s);color:var(--ml-text-faint);
+  background:var(--ml-card-deep);border:1px solid var(--ml-card-border)}
+.ca-tag.bad{color:var(--ml-danger);border-color:rgba(var(--ml-danger-rgb),.4);background:rgba(var(--ml-danger-rgb),.08)}
+.ca-acts{display:flex;flex-direction:column;gap:5px;flex:none}
+.ca-btn{font:11px/1.3 inherit;padding:4px 9px;color:var(--ml-text-dim);background:var(--ml-card-deep);
+  border:1px solid var(--ml-card-border);border-radius:var(--radius-m);cursor:pointer;text-decoration:none;white-space:nowrap;
+  transition:color .15s,border-color .15s,background .15s}
+.ca-btn:hover{color:var(--ml-accent);border-color:rgba(var(--ml-sky-rgb),.4);background:rgba(var(--ml-sky-rgb),.08)}
+.ca-btn.strong{color:var(--ml-on-accent);background:var(--ml-accent);border-color:var(--ml-accent);font-weight:600}
+.ca-btn.strong:hover{filter:brightness(1.06);color:var(--ml-on-accent)}
+.ca-foot{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--ml-card-border);flex-wrap:wrap}
+.fg-toolbar{display:flex;align-items:center;gap:8px;padding:12px 18px 0;flex-wrap:wrap}
+.fg-hint{font-size:10.5px;color:var(--ml-text-faint)}
+.fg-body{flex:1;overflow-y:auto;padding:12px 16px 16px}
+.fg-empty{font-size:12px;line-height:1.9;color:var(--ml-text-faint);padding:24px 8px;text-align:center}
+.fg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.fg-card{display:flex;flex-direction:column;border:1px solid var(--ml-card-border);border-radius:var(--radius-l);
+  background:var(--ml-card);overflow:hidden}
+.fg-img{width:100%;height:132px;object-fit:contain;background:var(--ml-card-deep);border-bottom:1px solid var(--ml-card-border)}
+.fg-noimg{height:132px;display:flex;align-items:center;justify-content:center;font:700 12px/1 var(--mono);
+  color:var(--ml-text-faint);background:var(--ml-card-deep);border-bottom:1px solid var(--ml-card-border)}
+.fg-meta{display:flex;align-items:baseline;gap:6px;padding:8px 10px 0}
+.fg-meta b{font-size:12px}
+.fg-ext{font-size:10px;color:var(--ml-text-faint);text-transform:uppercase}
+.fg-file{font:10px/1.4 var(--mono);color:var(--ml-text-faint);padding:3px 10px;word-break:break-all}
+.fg-acts{display:flex;gap:6px;padding:8px 10px 10px;margin-top:auto}
+@media (max-width:720px){
+  .ca-drawer{width:100%}
+  .fg-grid{grid-template-columns:1fr}
+}
 @keyframes thinkingPulse{0%,100%{opacity:1}50%{opacity:.4}}
 .thinking-pulse{animation:thinkingPulse 1.2s ease-in-out infinite}
 .editor-split{display:flex;gap:16px;height:calc(100% - 42px)}
@@ -3088,6 +3164,9 @@ input,textarea,select{font-family:inherit;font-size:13px}
             <div style="display:flex;gap:6px;margin-left:auto">
               <button class="btn btn-ghost viz-tab active" data-viz="line" style="padding:5px 12px;font-size:12px">曲线</button>
               <button class="btn btn-ghost viz-tab" data-viz="phase" style="padding:5px 12px;font-size:12px">二元相图</button>
+              <span style="width:1px;background:var(--ml-card-border);margin:2px 2px"></span>
+              <button class="btn btn-ghost btn-sm" id="btn-viz-png" title="把当前画布导成 PNG（带底色，贴进 Word 不会变黑块）">⤓ PNG</button>
+              <button class="btn btn-ghost btn-sm" id="btn-viz-to-paper" title="把这张图传进某篇论文的图件目录，并写入写作步">→ 插入论文</button>
             </div>
           </div>
           <div style="display:flex;gap:14px;flex-wrap:wrap">

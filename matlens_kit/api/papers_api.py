@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import base64
 import os
 import re
 from typing import Any, Dict, Optional
@@ -547,6 +548,59 @@ def generate_figures(pid: str) -> Dict[str, Any]:
         "generated": sum(1 for r in results if r["status"] == "generated"),
         "skipped": sum(1 for r in results if r["status"] == "skipped"),
         "results": results,
+    }
+
+
+class FigureUploadIn(BaseModel):
+    """前端把画好的图（实验页 Canvas）传进论文图件目录。
+
+    name 必须形如 ``fig_<序号>_<谱系或类型>.png``，与后端 ``gen_figures`` 的
+    命名保持一致，这样导出流程和一张图列表都认得它。
+    """
+
+    name: str = Field(..., description="fig_<序号>_<类型>.png / .svg")
+    data_url: str = Field(..., description="data:image/png;base64,... 或裸 base64")
+
+
+@_router.post("/{pid}/figures/upload")
+def upload_figure(pid: str, req: FigureUploadIn) -> Dict[str, Any]:
+    """接收一张前端生成的图（PNG dataURL），落到该论文的图件目录。
+
+    为什么需要它：实验页的曲线是 Canvas 画的，以前只能看；论文「图表直接插入」
+    要把这张图变成论文可引用的 ``fig_N_xxx.png``，没有这条路就只能让用户手动
+    截图再贴 base64（导出的 docx/tex 里全是乱码）。
+    """
+    p = PDB.get_paper(pid)
+    if p is None:
+        raise HTTPException(status_code=404, detail="论文项目不存在")
+    name = os.path.basename((req.name or "").strip())
+    if not _FIG_FILE_RE.match(name):
+        raise HTTPException(status_code=400, detail="图件文件名需形如 fig_<序号>_<类型>.png")
+    raw_b64 = req.data_url or ""
+    if raw_b64.startswith("data:"):
+        raw_b64 = raw_b64.split(",", 1)[-1]
+    try:
+        raw = base64.b64decode(raw_b64, validate=True)
+    except Exception:
+        raise HTTPException(status_code=400, detail="图片不是合法的 base64")
+    if not raw:
+        raise HTTPException(status_code=400, detail="图片内容为空")
+    if len(raw) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="图片超过 8MB，请先压缩")
+    from matlens_kit.paper.export import figures_dir_for
+
+    out_dir = figures_dir_for(p)
+    if not out_dir:
+        raise HTTPException(status_code=500, detail="无法定位图件目录")
+    os.makedirs(out_dir, exist_ok=True)
+    fp = os.path.join(out_dir, name)
+    with open(fp, "wb") as f:
+        f.write(raw)
+    return {
+        "ok": True,
+        "file": name,
+        "bytes": len(raw),
+        "url": f"/api/papers/{pid}/figures/file/{name}",
     }
 
 

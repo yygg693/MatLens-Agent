@@ -4,8 +4,11 @@
 import { esc, $id, toast, renderMarkdown, jget, jpost, jdel, _cssVar } from './core.js';
 import { confirmDialog, promptDialog } from './dialog.js';
 import { linkItem } from './project.js';
+import { openMenu } from './menu.js';
 // 2026-11-14 P2-7：方案生成进任务中心
 import { startTask } from './tasks.js';
+// 2026-11-14 P2-2b：实验图表 → 论文（上传图件 + 插入写作步）
+import { pushCanvasFigure } from './paper-figs.js';
 
 // 2026-11-12：模板色/分类色改为读皮肤令牌（k 是令牌名，读不到再退回原始 hex）
 const EXP_TPL_META = {
@@ -541,6 +544,10 @@ function renderViz() {
 export function initViz() {
   const canvas = document.getElementById('viz-canvas');
   if (!canvas) return;
+  const pngBtn = document.getElementById('btn-viz-png');
+  if (pngBtn) pngBtn.onclick = () => exportVizPng();
+  const toPaperBtn = document.getElementById('btn-viz-to-paper');
+  if (toPaperBtn) toPaperBtn.onclick = () => vizToPaper(toPaperBtn);
   document.querySelectorAll('.viz-tab').forEach(tab => {
     tab.onclick = () => {
       document.querySelectorAll('.viz-tab').forEach(t => t.classList.remove('active'));
@@ -597,4 +604,82 @@ export function initViz() {
     }).observe(canvas);
   }
   renderViz();
+}
+
+/* ── 图表导出 / 插入论文（P2-2b） ─────────────────────────
+ * 实验页的曲线是 Canvas 画的，以前只能看：导出 docx 时要么截图、要么把原始
+ * 数据表贴进论文让后端重画。这里给两条通路：
+ *   导出 PNG：铺上画布底色再导出（否则透明底贴进 Word 会变成黑块）
+ *   插入论文：画好 → 选论文 → 传进 <paper>/figures → 写作步自动追加图注
+ * ──────────────────────────────────────────────────── */
+function _canvasPng() {
+  const canvas = document.getElementById('viz-canvas');
+  if (!canvas) return null;
+  if (!VIZ.series.length) { toast('先载入数据画一张图，再导出', 'err'); return null; }
+  const out = document.createElement('canvas');
+  out.width = canvas.width;
+  out.height = canvas.height;
+  const g = out.getContext('2d');
+  const bg = getComputedStyle(canvas).backgroundColor;
+  g.fillStyle = (bg && bg !== 'rgba(0, 0, 0, 0)') ? bg : '#ffffff';
+  g.fillRect(0, 0, out.width, out.height);
+  g.drawImage(canvas, 0, 0);
+  return out.toDataURL('image/png');
+}
+
+export function exportVizPng() {
+  const data = _canvasPng();
+  if (!data) return;
+  const name = '实验图表-' + (VIZ.mode === 'phase' ? '二元相图' : '曲线') + '-' +
+    new Date().toISOString().slice(0, 10) + '.png';
+  const a = document.createElement('a');
+  a.href = data;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { a.remove(); }, 300);
+  toast('已导出 ' + name, 'ok');
+}
+
+function _vizCaption() {
+  const xl = (document.getElementById('viz-xlabel') || {}).value || '';
+  const yl = (document.getElementById('viz-ylabel') || {}).value || '';
+  const kind = VIZ.mode === 'phase' ? '二元相图' : '数据曲线';
+  const axes = (xl || yl) ? ('（横轴：' + (xl || '—') + '；纵轴：' + (yl || '—') + '）') : '';
+  return '实验页绘制的' + kind + '，' + VIZ.series.length + ' 条序列' + axes;
+}
+
+export async function vizToPaper(anchor) {
+  const data = _canvasPng();
+  if (!data) return;
+  let papers = [];
+  try { papers = ((await jget('/api/papers')) || {}).papers || []; } catch (e) { papers = []; }
+  if (!papers.length) {
+    toast('还没有论文项目：先去论文工坊新建一篇', 'err');
+    return;
+  }
+  const items = papers.slice(0, 8).map((p) => ({
+    label: (p.title || '未命名').slice(0, 44),
+    onSelect: () => { _pushViz(p); },
+  }));
+  openMenu(anchor, items, { label: '插入到哪篇论文的写作步' });
+}
+
+async function _pushViz(paper) {
+  const data = _canvasPng();
+  if (!data) return;
+  const task = startTask({
+    kind: 'paper',
+    title: '图表插入 · ' + (paper.title || '未命名').slice(0, 24),
+    detail: '上传图件并写入写作步…',
+    page: 'experiment',
+  });
+  try {
+    const up = await pushCanvasFigure(paper.id, data, _vizCaption(), VIZ.mode === 'phase' ? 'phase' : 'curve');
+    task.done('已插入「' + up.name + '」');
+    toast('已插入「' + (paper.title || '论文') + '」的写作步：' + up.name, 'ok');
+  } catch (e) {
+    task.fail(e && e.message ? e.message : '插入失败');
+    toast('插入失败：' + (e.message || e), 'err');
+  }
 }

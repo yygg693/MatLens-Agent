@@ -9,6 +9,9 @@ import { linkItem, unlinkItem } from './project.js';
 import { snapshotAll, versionCount, openVersions, clearVersions } from './paper-vers.js';
 // 2026-11-14 P2-7：7 步生成进任务中心
 import { startTask } from './tasks.js';
+// 2026-11-14 P2-2b：引用审计 / 图件插入
+import { openCitePanel } from './paper-cite.js';
+import { openFigPanel } from './paper-figs.js';
 
 export const PAPER_STAGES = ['topic', 'search', 'outline', 'write', 'quality', 'review', 'export'];
 export const PAPER_LABELS = {
@@ -262,6 +265,8 @@ export function renderPaperPanel() {
         (vers ? '<button class="btn btn-ghost btn-sm" id="btn-p-ver" title="这一步留了 ' + vers + ' 个历史版本：可逐行对比差异，也可恢复旧版">🕘 版本 ' + vers + '</button>' : '') +
         '<button class="btn btn-ghost btn-sm" id="btn-p-save">保存编辑</button>' +
         (curStage === 'write' ? '<button class="btn btn-ghost btn-sm" id="btn-p-data" title="录入/导入实验数据：必须标注拟议或实测，AI 不得编造数据冒充实验结果">🧪 实验数据' + ((curPaper.data && curPaper.data.status === 'measured') ? ' <span style="color:var(--ml-ok)">●实测</span>' : (curPaper.data ? ' <span style="color:var(--ml-warn)">●拟议</span>' : '')) + '</button>' : '') +
+        (curStage === 'write' ? '<button class="btn btn-ghost btn-sm" id="btn-p-cite" title="核对正文 [n] 与引用白名单：越界、未引用、重复编号、缺字段">🔎 引用审计</button>' : '') +
+        ((curStage === 'write' || curStage === 'export') ? '<button class="btn btn-ghost btn-sm" id="btn-p-fig" title="列出/生成论文图件，可一键插入写作步">🖼 图件</button>' : '') +
         (!isLast ? '<button class="btn btn-primary btn-sm" id="btn-p-run" ' + (prevDone ? '' : 'disabled title="先完成上一步"') + ' style="' + (prevDone ? '' : 'opacity:.45;cursor:not-allowed') + '">' + (prevDone ? (status === 'done' ? '重新生成' : '▶ 生成') : '⚠ 先完成上一步') + '</button>' : '') +
         '<button class="btn btn-ghost btn-sm" id="btn-p-cancel" style="display:none">停止</button>' +
         '<button class="btn btn-ghost btn-sm" id="btn-p-word" title="按设置页默认格式导出成稿（docx/tex/md）">📥 导出成稿</button>' +
@@ -298,6 +303,10 @@ export function renderPaperPanel() {
     },
   });
   const dataBtn = $id('btn-p-data'); if (dataBtn) dataBtn.onclick = () => { _paperDataOpen = !_paperDataOpen; renderPaperPanel(); };
+  const citeBtn = $id('btn-p-cite');
+  if (citeBtn) citeBtn.onclick = () => openCitePanel(curPaper);
+  const figBtn = $id('btn-p-fig');
+  if (figBtn) figBtn.onclick = () => openFigPanel(curPaper, () => { selectPaper(curPaper.id).catch(() => {}); });
   const dataTpl = $id('btn-p-data-tpl'); if (dataTpl) dataTpl.onclick = () => { const ta = $id('p-data-tables'); if (ta) ta.value = JSON.stringify([{ name: 'Table 1', caption: '', rows: [[]] }], null, 2); };
   const dataSave = $id('btn-p-data-save'); if (dataSave) dataSave.onclick = () => savePaperData();
   const runBtn = $id('btn-p-run'); if (runBtn && prevDone) runBtn.onclick = () => runPaperStep(curStage);
