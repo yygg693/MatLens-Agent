@@ -61,10 +61,10 @@ const STARTERS = [
 ];
 
 const CAPS = [
-  { ic: '🧪', name: '材料计算', desc: '摩尔质量 / 带隙 / 热力学' },
-  { ic: '📉', name: '数据处理', desc: 'XRD / 拟合 / 归一化' },
-  { ic: '📄', name: '论文工坊', desc: '7 步生成学术成稿' },
-  { ic: '🧠', name: '长期记忆', desc: '跨会话记住你的偏好' },
+  { ic: '🧪', name: '材料计算', page: 'tools' },
+  { ic: '📉', name: '数据处理', page: 'experiment' },
+  { ic: '📄', name: '论文工坊', page: 'paper' },
+  { ic: '🧠', name: '长期记忆', page: 'memory' },
 ];
 
 export function renderEmptyState() {
@@ -79,9 +79,12 @@ export function renderEmptyState() {
        <span class="st-tx"><b>${esc(s.title)}</b><em>${esc(s.q)}</em></span>
      </button>`).join('');
 
+  // 能力入口收成一排小胶囊：原来是一整排 4 张大卡，和上面「快速开始」的 4 张卡
+  // 视觉上完全重复，空会话一屏塞了 8 张卡。页签用显式 page 字段，顺手修掉
+  // 原来按 emoji 猜页签导致「材料计算」跳去实验、「数据处理」跳去知识库的错。
   const caps = CAPS.map(c =>
-    `<button class="cap-card" data-page="${esc(c.ic === '📄' ? 'paper' : c.ic === '🧪' ? 'experiment' : c.ic === '📉' ? 'kb' : 'memory')}">
-       <span class="cap-ic">${c.ic}</span><b>${esc(c.name)}</b><em>${esc(c.desc)}</em>
+    `<button class="cap-chip" type="button" data-page="${esc(c.page)}">
+       <span class="cap-ic">${c.ic}</span><b>${esc(c.name)}</b>
      </button>`).join('');
 
   stream.innerHTML =
@@ -91,8 +94,7 @@ export function renderEmptyState() {
        <p class="eh-sub">材料化学科研 Agent · 23 个材料工具 · 186 个技能 · 长期记忆</p>
        <div class="eh-sec">快速开始</div>
        <div class="st-grid">${starters}</div>
-       <div class="eh-sec">能力导航</div>
-       <div class="cap-grid">${caps}</div>
+       <div class="cap-row" aria-label="直接去其他页">${caps}</div>
      </div>`;
 
   // 点示例 → 填入输入框并直接发送
@@ -105,7 +107,7 @@ export function renderEmptyState() {
     };
   });
   // 点能力 → 切页
-  stream.querySelectorAll('.cap-card').forEach(b => {
+  stream.querySelectorAll('.cap-chip').forEach(b => {
     b.onclick = () => {
       const p = b.getAttribute('data-page');
       const nav = document.querySelector(`.nav-item[data-page="${p}"]`);

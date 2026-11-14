@@ -355,6 +355,25 @@ function drawLineChart(canvas, series, opts) {
     ctx.fillText('粘贴数据后点击「渲染」', w / 2, h / 2);
     return;
   }
+  // 多组数据时在顶部留一行图例；单组不占空间也不画「组1」这种废话
+  const multi = series.length > 1;
+  if (multi) {
+    plot.y = 38;
+    plot.h = h - 82;
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    let lx = plot.x;
+    series.forEach((s, si) => {
+      const color = _vizColors()[si % _vizColors().length];
+      ctx.strokeStyle = color; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(lx, 22); ctx.lineTo(lx + 16, 22); ctx.stroke();
+      ctx.fillStyle = colors.text;
+      const label = '组' + (si + 1);
+      ctx.fillText(label, lx + 21, 22);
+      lx += 21 + ctx.measureText(label).width + 16;
+    });
+  }
   let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
   series.forEach(s => s.forEach(p => {
     if (p.x < xMin) xMin = p.x; if (p.x > xMax) xMax = p.x;
@@ -533,9 +552,10 @@ function renderViz() {
     drawEmptyGrid(canvas, VIZ.mode);
     return;
   }
+  // 横纵轴说明两种模式都用：原来只有相图模式吃这两个输入，折线图填了也没反应
   const opts = {
-    xLabel: isPhase ? (document.getElementById('viz-xlabel')?.value || '') : '',
-    yLabel: isPhase ? (document.getElementById('viz-ylabel')?.value || '') : '',
+    xLabel: (document.getElementById('viz-xlabel')?.value || '').trim(),
+    yLabel: (document.getElementById('viz-ylabel')?.value || '').trim(),
   };
   if (isPhase) drawPhaseDiagram(canvas, VIZ.series, opts);
   else drawLineChart(canvas, VIZ.series, opts);
@@ -553,8 +573,9 @@ export function initViz() {
       document.querySelectorAll('.viz-tab').forEach(t => t.classList.remove('active'));
       tab.classList.add('active');
       VIZ.mode = tab.dataset.viz;
+      // 轴说明两种模式都能填（原来只有相图模式显示，折线图想标注单位没入口）
       const po = document.getElementById('viz-phase-opts');
-      if (po) po.style.display = VIZ.mode === 'phase' ? 'flex' : 'none';
+      if (po) po.style.display = 'flex';
       renderViz();
     };
   });

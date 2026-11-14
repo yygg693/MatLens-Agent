@@ -466,8 +466,21 @@ input,textarea,select{font-family:inherit;font-size:13px}
 /* 归档箱切换按钮（列表头右侧） */
 
 .chat-main{flex:1;display:flex;flex-direction:column;min-width:0}
-.chat-top{height:50px;display:flex;align-items:center;gap:10px;padding:0 18px;background:rgba(var(--ml-panel-rgb),.5);backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);-webkit-backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);border-bottom:1px solid var(--ml-card-border)}
+.chat-top{height:50px;display:flex;align-items:center;gap:10px;padding:0 18px;background:rgba(var(--ml-panel-rgb),.5);backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);-webkit-backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);border-bottom:1px solid var(--ml-card-border);min-width:0}
 .chat-top .ct-title{font-weight:600;font-size:14px}
+/* 顶栏 chip 拥挤（2026-11-14）：会话名 + 模型 + 知识库 + 课题 chip + 两个按钮 + 状态
+   在 1280~1440 屏上互相顶，长模型名/长课题名会把「⌘K」挤出去。这里统一收口：
+   可收缩 + 省略号，窄屏把「执行日志」「⌘K」退成纯图标（title 里仍有完整说明）。 */
+.chat-top .ct-title{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
+.chat-top .tag{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
+.chat-top .proj-chip{max-width:190px}
+@media (max-width:1320px){
+  .chat-top{gap:8px;padding:0 14px}
+  .chat-top .ct-title{max-width:150px}
+  .chat-top .tag{max-width:150px}
+  #btn-exec-log,#btn-palette{font-size:0;gap:0;padding:6px 7px}
+  #btn-exec-log svg,#btn-palette svg{width:15px;height:15px}
+}
 /* A1（2026-10-15）：阅读行长约束。
    此前 .chat-stream 无宽度上限、.msg-body 只有 max-width:84%，
    在 1700px 宽屏上正文行可超 110 字符 —— 中文每行 40+ 字，
@@ -1352,11 +1365,18 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .chat-side-collapse svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}
 .chat-right>.right-tabs{padding-left:34px}
 .right-tabs{display:flex;border-bottom:1px solid var(--ml-card-border)}
-.right-tab{flex:1;padding:11px 4px;text-align:center;font-size:12.5px;color:var(--ml-text-faint);cursor:pointer;border-bottom:2px solid transparent;transition:transform .45s var(--ml-jelly),color .2s;display:flex;align-items:center;justify-content:center;gap:5px}
+.right-tab{flex:1;padding:11px 4px;text-align:center;font-size:12.5px;color:var(--ml-text-faint);cursor:pointer;border-bottom:2px solid transparent;transition:transform .45s var(--ml-jelly),color .2s;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;min-width:0}
 .right-tab:hover{color:var(--ml-text)}
 .right-tab:active{transform:scale(.94);transition:transform .1s var(--ml-press)}
 .right-tab.active{color:var(--ml-text);font-weight:600;border-bottom-color:var(--ml-sky)}
 .right-tab svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}
+/* 右栏 262~284px 时四个 tab（记忆/引用/文件/时间线）挤到换行，标签竖排断字。
+   窄一点时收紧图标与内边距，保证一行放下。 */
+@media (max-width:1400px){
+  .chat-right>.right-tabs{padding-left:20px}
+  .right-tab{gap:3px;padding:10px 2px;font-size:12px}
+  .right-tab svg{width:12px;height:12px}
+}
 .right-body{flex:1;overflow-y:auto;padding:11px}
 /* ═══════ 右栏重做（2026-10-15）══════════════════════════
    类名统一用 .rm- 前缀。原版 .mem-cat 同时被本栏当徽章（690 行）
@@ -1598,6 +1618,16 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .stepbar{display:flex;align-items:center;background:var(--ml-card);border:1px solid var(--ml-card-border);border-radius:var(--radius-xl);padding:11px 15px;margin-bottom:16px;overflow-x:auto;backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);-webkit-backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);box-shadow:inset 0 1px 0 var(--ml-inset)}
 .stepbar-empty{display:flex;align-items:baseline;gap:10px;font-size:12.5px;color:var(--ml-text-dim);white-space:nowrap}
 .stepbar-empty .sbe-note{font-size:11.5px;color:var(--ml-text-faint);letter-spacing:.02em}
+/* 论文主面板空态（2026-11-14）：7 步灰步骤示意，替掉原来一句"← 选择左侧课题" */
+.pp-empty{margin:auto;max-width:560px;padding:34px 26px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.pp-empty .ppe-t{font-size:15px;font-weight:700;color:var(--ml-text)}
+.pp-empty .ppe-h{font-size:12.5px;line-height:1.7;color:var(--ml-text-faint)}
+.pp-empty .ppe-flow{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin-top:8px}
+.pp-empty .ppe-step{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:100px;
+  border:1px dashed var(--ml-card-border);background:var(--ml-input-bg);color:var(--ml-text-dim);font-size:11.5px}
+.pp-empty .ppe-step i{font-style:normal;width:16px;height:16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  background:var(--ml-wash);color:var(--ml-text-faint);font-size:10px}
+.pp-empty .ppe-arrow{color:var(--ml-text-faint);font-size:11px}
 .step{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ml-text-faint);cursor:pointer;white-space:nowrap;padding:6px 9px;border-radius:var(--radius-m);transition:transform .45s var(--ml-jelly),color .2s,background .2s}
 .step:hover{color:var(--ml-text);background:var(--ml-card-deep)}
 .step:active{transform:scale(.95);transition:transform .1s var(--ml-press)}
@@ -1984,6 +2014,15 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .cap-card .cap-ic{font-size:19px}
 .cap-card b{font-size:12.5px;font-weight:600}
 .cap-card em{font-style:normal;font-size:10.5px;color:var(--ml-text-faint);line-height:1.4}
+/* 空会话能力入口：一排小胶囊（2026-11-14 取代原来 4 张大卡，避免与「快速开始」重复） */
+.cap-row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
+.cap-chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;cursor:pointer;
+  background:var(--ml-input-bg);border:1px solid var(--ml-card-border);border-radius:100px;
+  color:var(--ml-text-dim);font-size:12px;transition:color .2s,border-color .2s,background .2s,transform .3s var(--ml-jelly)}
+.cap-chip:hover{color:var(--ml-sky);border-color:rgba(var(--ml-sky-rgb),.38);background:var(--ml-wash);transform:translateY(-1px)}
+.cap-chip:active{transform:scale(.97)}
+.cap-chip .cap-ic{font-size:13px;line-height:1}
+.cap-chip b{font-weight:600}
 
 /* A8 输入字数提示 */
 .input-count{position:absolute;right:14px;bottom:-19px;font-size:10.5px;color:var(--ml-text-faint);
@@ -2035,6 +2074,30 @@ input,textarea,select{font-family:inherit;font-size:13px}
   .page-side{display:none}
   #sidebar{width:196px;min-width:196px}
   .msg-body{max-width:92%}
+}
+/* ── 窄屏右栏抽屉（2026-11-14）：1120px 以下右栏原本直接消失，记忆/引用/文件
+   在笔记本竖屏、分屏、平板上一律看不到。这里给一个悬浮入口 + 抽屉，右栏内容
+   仍是原来那份 DOM，只是改成覆盖式显示，不复制、不重渲染。 ── */
+.rail-fab{display:none;position:fixed;right:14px;bottom:92px;z-index:930;align-items:center;gap:6px;
+  height:38px;padding:0 13px 0 11px;border-radius:100px;border:1px solid var(--ml-card-border);
+  background:var(--ml-card-solid);color:var(--ml-text-dim);font-size:12px;cursor:pointer;
+  box-shadow:var(--ml-shadow-modal);backdrop-filter:blur(var(--ml-glass-blur));transition:color .18s,border-color .18s,transform .3s var(--ml-jelly);}
+.rail-fab svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
+.rail-fab:hover{color:var(--ml-sky);border-color:rgba(var(--ml-sky-rgb),.4);transform:translateY(-1px)}
+.rail-scrim{position:fixed;inset:0;z-index:935;background:var(--ml-scrim);display:none}
+body.rail-open .rail-scrim{display:block}
+.rail-close{display:none;position:fixed;right:14px;top:14px;z-index:945;width:32px;height:32px;border-radius:50%;
+  border:1px solid var(--ml-card-border);background:var(--ml-card-solid);color:var(--ml-text-dim);font-size:16px;
+  line-height:1;cursor:pointer;align-items:center;justify-content:center;box-shadow:var(--ml-shadow)}
+body.rail-open .rail-close{display:flex}
+.rail-close:hover{color:var(--ml-text);border-color:var(--ml-text-faint)}
+@media (max-width:1120px){
+  .rail-fab{display:inline-flex}
+  body.rail-open .rail-fab{display:none}
+  body.rail-open .chat-right,body.rail-open .page-side{display:flex;position:fixed;right:0;top:0;bottom:0;
+    width:min(330px,88vw);z-index:940;overflow-y:auto;background:var(--ml-card-deep);
+    border-left:1px solid var(--ml-card-border);box-shadow:var(--ml-shadow-modal);padding:14px;}
+  body.rail-open .page-side{display:block;}
 }
 @media (max-width:880px){
   #sidebar{width:60px;min-width:60px}
@@ -2926,10 +2989,10 @@ input,textarea,select{font-family:inherit;font-size:13px}
             <div class="kb-searchbar">
               <input class="input" id="kb-query" placeholder="检索当前知识库：如「LSM-LSCF 晶界电导」">
               <button class="btn btn-primary btn-sm" id="btn-kb-query">检索</button>
-              <select class="kb-topk" id="kb-topk" title="返回条数">
-                <option value="4" selected>4 条</option>
-                <option value="8">8 条</option>
-                <option value="16">16 条</option>
+              <select class="kb-topk" id="kb-topk" title="单次检索返回的命中条数（不是筛选条件）">
+                <option value="4" selected>前 4 条</option>
+                <option value="8">前 8 条</option>
+                <option value="16">前 16 条</option>
               </select>
             </div>
 
@@ -3186,9 +3249,9 @@ input,textarea,select{font-family:inherit;font-size:13px}
             </div>
             <div style="width:250px;flex-shrink:0;display:flex;flex-direction:column;gap:10px">
               <textarea id="viz-data" class="input" style="height:190px;font-family:Consolas,monospace;font-size:11px;line-height:1.5;resize:vertical" placeholder="每行一组 x y（空格或逗号分隔）&#10;空行分隔多组数据（相图模式）&#10;# 开头为注释&#10;&#10;XRD 示例：&#10;10 120&#10;20 850&#10;30 200&#10;40 620"></textarea>
-              <div id="viz-phase-opts" style="display:none;flex-direction:column;gap:8px">
-                <input class="input" id="viz-xlabel" placeholder="X 轴标签（如 成分 / at.%）" style="font-size:12px">
-                <input class="input" id="viz-ylabel" placeholder="Y 轴标签（如 温度 / ℃）" style="font-size:12px">
+              <div id="viz-phase-opts" style="display:flex;flex-direction:column;gap:8px">
+                <input class="input" id="viz-xlabel" placeholder="X 轴说明（如 时间 / min）" style="font-size:12px">
+                <input class="input" id="viz-ylabel" placeholder="Y 轴说明（如 粘度 / mPa·s）" style="font-size:12px">
               </div>
               <div style="display:flex;gap:8px">
                 <button class="btn btn-primary" id="viz-render" style="flex:1">渲染</button>

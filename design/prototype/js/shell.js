@@ -111,4 +111,66 @@ export function bindShell() {
   // 5) 知识库上传区：点击走文件选择（拖拽已由 main.js 绑定）
   const uz = $id('upload-zone');
   if (uz) uz.addEventListener('click', () => pickUpload());
+
+  // 6) 窄屏右栏抽屉（2026-11-14）
+  bindRailDrawer();
+}
+
+/* ── 窄屏右栏抽屉 ───────────────────────────────────────────
+ * 1120px 以下 .chat-right / .page-side 原本 display:none，右栏里的记忆、
+ * 引用、文件、时间线、工具统计全部看不到。这里加一个悬浮入口，点开把
+ * 右栏原样以覆盖层显示；不改 DOM、不重渲染，关掉就回到窄屏布局。      */
+export function bindRailDrawer() {
+  if (!document.getElementById('btn-rail')) {
+    const fab = document.createElement('button');
+    fab.id = 'btn-rail';
+    fab.type = 'button';
+    fab.className = 'rail-fab';
+    fab.title = '展开右栏（记忆 / 引用 / 文件 / 时间线）';
+    fab.setAttribute('aria-controls', 'rail-scrim');
+    fab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/>' +
+      '<path d="M15 4v16"/></svg><span>右栏</span>';
+    document.body.appendChild(fab);
+
+    const scrim = document.createElement('div');
+    scrim.id = 'rail-scrim';
+    scrim.className = 'rail-scrim';
+    // 必须挂在 #main 里：`#main{z-index:1}` 自成层叠上下文，挂 body 的遮罩
+    // 会盖在 z-index:940 的右栏上（看上去右栏一片雾、字看不清）。
+    (document.getElementById('main') || document.body).appendChild(scrim);
+
+    fab.addEventListener('click', () => setRailOpen(true));
+    scrim.addEventListener('click', () => setRailOpen(false));
+
+    const close = document.createElement('button');
+    close.id = 'btn-rail-close';
+    close.type = 'button';
+    close.className = 'rail-close';
+    close.title = '收起右栏';
+    close.setAttribute('aria-label', '收起右栏');
+    close.textContent = '✕';
+    close.addEventListener('click', () => setRailOpen(false));
+    (document.getElementById('main') || document.body).appendChild(close);
+  }
+  if (document.body.getAttribute('data-rail-bound')) return;
+  document.body.setAttribute('data-rail-bound', '1');
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('rail-open')) setRailOpen(false);
+  });
+  // 切页时先收起：抽屉里是上一页的右栏
+  document.addEventListener('ml:pagechange', () => setRailOpen(false));
+}
+
+/** 开/关窄屏右栏抽屉。桌面上没有这个入口，调用也不会产生副作用。 */
+export function setRailOpen(on) {
+  const open = !!on;
+  document.body.classList.toggle('rail-open', open);
+  const fab = document.getElementById('btn-rail');
+  if (fab) fab.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) {
+    const rail = document.querySelector('.page.active .page-side') ||
+      document.querySelector('.page.active .chat-right') ||
+      document.querySelector('.chat-right');
+    if (rail && typeof rail.scrollIntoView === 'function') rail.scrollTop = 0;
+  }
 }

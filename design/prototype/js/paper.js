@@ -137,6 +137,9 @@ export async function loadPapers() {
   // 列表加载完成后同步一次步骤条：没有 curPaper 时它显示空态指引，
   // 有 curPaper 时按真实 stages 重画（原先内联演示层会在这里塞 7 个假步骤）
   renderPaperSteps();
+  // 同一时刻把主面板也刷一次：否则 index.html 里那段静态占位文案会一直挂着，
+  // 和顶部提示条重复（P2-9 空态整理）
+  if (!curPaper) renderPaperPanel();
 }
 
 export function createPaper() {
@@ -212,8 +215,8 @@ export function renderPaperSteps() {
   if (!curPaper) {
     // 没选课题时不再留空条：给一句真实指引（原先这里由内联演示层塞 7 个假步骤，
     // 还硬写死第 4 步 active / 前 3 步 done，会让用户误以为已经有进度）
-    el.innerHTML = '<div class="stepbar-empty">先在左侧选一个课题，这里会显示它的 7 步真实进度'
-      + '<span class="sbe-note">选题 › 检索 › 大纲 › 写作 › 质量巡检 › 审稿 › 导出</span></div>';
+    el.innerHTML = '<div class="stepbar-empty">未选择课题'
+      + '<span class="sbe-note">从左侧列表选一个，或用右上「新建论文课题」</span></div>';
     return;
   }
   const st = curPaper.stages || {};
@@ -242,7 +245,14 @@ export function renderPaperPanel() {
   const panel = $id('paper-panel');
   if (!panel) return;
   if (!curPaper) {
-    panel.innerHTML = '<div style="color:var(--ml-text-faint);padding:40px;text-align:center;font-size:13px;margin:auto">← 选择左侧课题，或新建开始 7 步论文之旅</div>';
+    // 空面板给一条"看得见流程"的空态：7 个灰步骤告诉新手这篇论文会怎么走，
+    // 比原来一句"← 选择左侧课题"更有信息量，也不再和顶部提示条重复。
+    panel.innerHTML = '<div class="pp-empty">'
+      + '<div class="ppe-t">还没有选中课题</div>'
+      + '<div class="ppe-h">在左侧点一个课题就开始；7 步进度、正文、引用与导出都在这一块完成。</div>'
+      + '<div class="ppe-flow">' + PAPER_STAGES.map((s, i) =>
+        '<span class="ppe-step"><i>' + (i + 1) + '</i>' + PAPER_LABELS[s] + '</span>').join('') + '</div>'
+      + '</div>';
     return;
   }
   const st = (curPaper.stages && curPaper.stages[curStage]) || {};
