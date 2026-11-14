@@ -320,6 +320,16 @@ function exposeWindow() {
     else if (d.kind === 'paper') { setPage('paper'); selectPaper(d.id).catch(() => {}); }
     else if (d.kind === 'doc') { setPage('kb'); toast('文献在知识库页的列表里'); }
     else if (d.kind === 'run') { setPage('experiment'); toast('实验记录在右栏「实验档案」里'); }
+    else if (d.kind === 'tool') {
+      // id 形如 tool|<工具名>|<时间戳>：取出工具名，回工具页直接开抽屉
+      const toolName = String(d.id || '').split('|')[1] || '';
+      setPage('tools');
+      if (toolName) {
+        import('./tools.js')
+          .then(m => { setTimeout(() => { try { m.openToolByName(toolName); } catch (err) { /* 目录未加载完就算了 */ } }, 320); })
+          .catch(() => {});
+      }
+    }
   });
   initInputTools();
   initChatUI();          // 侧栏折叠 / 引导卡 / 状态图标 / 字数提示

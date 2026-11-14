@@ -29,6 +29,8 @@ const KINDS = [
   { k: 'doc', label: '文献', icon: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z' },
   { k: 'paper', label: '论文', icon: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z' },
   { k: 'run', label: '实验', icon: 'M9 3h6M10 3v6L4 21h16L14 9V3M8 15h8' },
+  // P2-6：工具调用的参数组合也进课题日志，复现时能照着参数重跑
+  { k: 'tool', label: '工具调用', icon: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z' },
 ];
 
 /* ── 存储 ─────────────────────────────────────────────── */
@@ -82,6 +84,7 @@ export function projectCounts(p) {
     doc: (l.doc || []).length,
     paper: (l.paper || []).length,
     run: (l.run || []).length,
+    tool: (l.tool || []).length,
   };
 }
 
@@ -89,7 +92,7 @@ export function projectCounts(p) {
 export function createProject(name, desc) {
   const nm = String(name || '').trim();
   if (!nm) return null;
-  const p = { id: _uid(), name: nm, desc: String(desc || '').trim(), created: _now(), links: { session: [], paper: [], doc: [], run: [] } };
+  const p = { id: _uid(), name: nm, desc: String(desc || '').trim(), created: _now(), links: { session: [], paper: [], doc: [], run: [], tool: [] } };
   const arr = _read();
   arr.unshift(p);
   _write(arr);
@@ -167,8 +170,8 @@ export function buildProjectLog(p) {
   lines.push('# 课题：' + proj.name);
   if (proj.desc) lines.push('', '> ' + proj.desc);
   lines.push('', '生成时间：' + _fmt(_now()) + '　·　MatLens 课题日志（前端软课题，资源按归属汇总）');
-  lines.push('', '## 概览', '', '| 会话 | 文献 | 论文 | 实验记录 |', '| --- | --- | --- | --- |',
-    '| ' + c.session + ' | ' + c.doc + ' | ' + c.paper + ' | ' + c.run + ' |');
+  lines.push('', '## 概览', '', '| 会话 | 文献 | 论文 | 实验记录 | 工具调用 |', '| --- | --- | --- | --- | --- |',
+    '| ' + c.session + ' | ' + c.doc + ' | ' + c.paper + ' | ' + c.run + ' | ' + c.tool + ' |');
   const all = [];
   KINDS.forEach((K) => {
     ((proj.links && proj.links[K.k]) || []).forEach((it) => all.push({ kind: K.k, label: K.label, it: it }));
@@ -303,7 +306,8 @@ function renderProjectPage() {
         '<div class="pi-top"><span class="pi-name">' + esc(p.name) + '</span>' +
         (on ? '<span class="pi-cur">当前</span>' : '') + '</div>' +
         '<div class="pi-meta"><span>' + c.session + ' 会话</span><span>' + c.doc + ' 文献</span>' +
-        '<span>' + c.paper + ' 论文</span><span>' + c.run + ' 实验</span></div>' +
+        '<span>' + c.paper + ' 论文</span><span>' + c.run + ' 实验</span>' +
+        (c.tool ? '<span>' + c.tool + ' 工具调用</span>' : '') + '</div>' +
         '<button type="button" class="proj-more" data-more="' + esc(p.id) + '" aria-haspopup="menu"' +
         ' aria-label="课题操作：' + esc(p.name) + '" title="更多操作">⋯</button></div>';
     }).join('');
@@ -384,7 +388,7 @@ function renderProjectPage() {
     };
   }
   if (stats) {
-    stats.innerHTML = ['session', 'doc', 'paper', 'run'].map((k) => _renderStat(k, c[k])).join('');
+    stats.innerHTML = ['session', 'doc', 'paper', 'run', 'tool'].map((k) => _renderStat(k, c[k])).join('');
   }
   if (secs) {
     secs.innerHTML = KINDS.map((K) => {

@@ -15,15 +15,19 @@ export function esc(s) {
 export function $id(id) { return document.getElementById(id); }
 
 /* ── toast 通知 ───────────────────────────────────────── */
+/** 同时最多留 3 条：装模板/收藏/发送连着点时会瞬间冒出五六条，
+ *  右上角整块遮住侧栏（P2-6 实机发现的）。更早的自动让位。 */
+const TOAST_MAX = 3;
 export function toast(msg, type) {
   const box = $id('toast');
   if (!box) { console.warn('[toast]', msg); return; }
+  while (box.children.length >= TOAST_MAX) box.removeChild(box.firstElementChild);
   const t = document.createElement('div');
   t.className = 'toast-item ' + (type || '');
   t.textContent = msg;
   t.onclick = () => t.remove();
   box.appendChild(t);
-  setTimeout(() => t.remove(), 8000);
+  setTimeout(() => t.remove(), 6000);
 }
 
 /* ── 全局状态（跨模块共享，对象引用，变异可见） ─────────── */

@@ -12,6 +12,85 @@
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, jget, psCard, toolCatColor } from './core.js';
 import { setToolData } from './chat.js';
+import { promptDialog } from './dialog.js';
+import { linkItem, currentProject } from './project.js';
+
+/* ── 本机工具偏好（P2-6）────────────────────────────────
+ * 收藏、最近使用、参数模板都只存在浏览器里：工具目录是后端下发的，
+ * 这些是「我这一台机器怎么用」的习惯，没必要为它加表。 */
+const FAV_KEY = 'ml-tool-fav';
+const RECENT_KEY = 'ml-tool-recent';
+const TPL_KEY = 'ml-tool-tpl';
+
+function _ls(key, fallback) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || 'null');
+    return v == null ? fallback : v;
+  } catch (e) { return fallback; }
+}
+function _lsSet(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* 隐私模式静默 */ }
+}
+
+function _favs() {
+  const v = _ls(FAV_KEY, []);
+  return Array.isArray(v) ? v.map(String) : [];
+}
+function _isFav(name) { return _favs().indexOf(String(name)) >= 0; }
+function _toggleFav(name) {
+  const list = _favs();
+  const at = list.indexOf(String(name));
+  if (at >= 0) list.splice(at, 1);
+  else list.unshift(String(name));
+  _lsSet(FAV_KEY, list);
+  return at < 0;
+}
+
+function _recents() {
+  const v = _ls(RECENT_KEY, []);
+  return Array.isArray(v) ? v.filter(x => x && x.name) : [];
+}
+function _touchRecent(name, args) {
+  const list = _recents().filter(x => x.name !== name);
+  list.unshift({ name: name, at: Date.now(), args: args || {} });
+  _lsSet(RECENT_KEY, list.slice(0, 12));
+  _refreshRecent();
+}
+function _recentIndex(name) {
+  const at = _recents().findIndex(x => x.name === name);
+  return at < 0 ? 999 : at;
+}
+
+function _tplAll() {
+  const v = _ls(TPL_KEY, {});
+  return v && typeof v === 'object' ? v : {};
+}
+function _tplsFor(name) {
+  const all = _tplAll();
+  const v = all[name];
+  return Array.isArray(v) ? v : [];
+}
+function _saveTpl(name, label, args) {
+  const all = _tplAll();
+  const list = (Array.isArray(all[name]) ? all[name] : []).filter(x => x.label !== label);
+  list.unshift({ label: label, args: args || {}, at: Date.now() });
+  all[name] = list.slice(0, 8);
+  _lsSet(TPL_KEY, all);
+}
+function _delTpl(name, label) {
+  const all = _tplAll();
+  const list = (Array.isArray(all[name]) ? all[name] : []).filter(x => x.label !== label);
+  if (list.length) all[name] = list; else delete all[name];
+  _lsSet(TPL_KEY, all);
+}
+
+/** 参数摘要：短、可读，用来做模板副标题与课题日志的标题。 */
+function _argsSummary(args, max) {
+  let s = '';
+  try { s = JSON.stringify(args || {}); } catch (e) { s = ''; }
+  const lim = max || 64;
+  return s.length > lim ? s.slice(0, lim - 1) + '…' : (s === '{}' ? '无参数' : s);
+}
 
 export let TOOL_DATA = { material: [], general: null, skills: [] };
 export const TOOL_FILTER = { cat: '全部', q: '', onlyAvailable: false };
@@ -77,11 +156,16 @@ function _drawerHtml(t) {
     '<div class="tw-desc">' + esc(t.desc_cn || t.desc || '（无描述）') + '</div>' +
     (t.desc_cn && t.desc ? '<div class="tw-desc-en">' + esc(t.desc) + '</div>' : '') +
     _formHtml(t, p) +
+    '<div class="tw-tpl" id="tw-tpl"></div>' +
     paramsHtml +
     exHtml +
     '<div class="tw-actions">' +
       '<button class="btn btn-primary btn-sm" id="tw-send"' + (t.available === false ? ' disabled' : '') +
         '>发送到对话框</button>' +
+      '<button class="btn btn-ghost btn-sm" id="tw-save-tpl"' + (p.length ? '' : ' disabled') +
+        ' title="把这组参数存成分机模板，下次一键填回">存为参数模板</button>' +
+      '<button class="btn btn-ghost btn-sm" id="tw-to-proj" disabled ' +
+        'title="把这组参数记进当前课题的操作日志，复现时可照着重跑">存进课题日志</button>' +
       '<button class="btn btn-ghost btn-sm" id="tw-copy">复制工具名</button>' +
       '<button class="btn btn-ghost btn-sm" id="tw-schema">复制 JSON Schema</button>' +
     '</div>';
@@ -155,8 +239,70 @@ function _formHtml(t, params) {
 }
 
 /** 收集表单值。空的可选参数直接不带，避免给 Agent 塞一堆 null。 */
-function _collectParams(t) {
+/** 把一组参数填回表单（模板用）。能当 JSON 解析的保持原样，其余按字符串。 */
+function _applyArgs(args) {
   const form = $id('tw-form');
+  if (!form) return 0;
+  let n = 0;
+  Object.keys(args || {}).forEach((k) => {
+    const el = form.querySelector('[data-pname="' + CSS.escape(k) + '"]');
+    if (!el) return;
+    const v = args[k];
+    el.value = typeof v === 'string' ? v : JSON.stringify(v);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    n++;
+  });
+  return n;
+}
+
+/** 抽屉里的参数模板区：列表 + 说明。 */
+function _renderTplBlock(t) {
+  const box = $id('tw-tpl');
+  if (!box) return;
+  const list = _tplsFor(t.name);
+  if (!list.length) {
+    box.innerHTML = '<div class="tw-tpl-h">参数模板<span>本机保存，最多 8 组</span></div>' +
+      '<div class="tw-tpl-empty">还没有模板：填好参数点「存为参数模板」，下次点名称就能一键填回</div>';
+    return;
+  }
+  box.innerHTML = '<div class="tw-tpl-h">参数模板<span>点名称填回，✕ 删除</span></div>' +
+    '<div class="tw-tpl-list">' + list.map((x, i) =>
+      '<span class="tw-tpl-chip"><button type="button" class="tw-tpl-apply" data-apply="' + i + '"' +
+      ' title="' + esc(_argsSummary(x.args, 140)) + '">' + esc(x.label || ('模板 ' + (i + 1))) + '</button>' +
+      '<button type="button" class="tw-tpl-del" data-del="' + i + '" title="删除该模板">✕</button></span>').join('') +
+    '</div>';
+  box.querySelectorAll('[data-apply]').forEach((b) => {
+    b.onclick = () => {
+      const x = _tplsFor(t.name)[Number(b.getAttribute('data-apply'))];
+      if (!x) return;
+      const n = _applyArgs(x.args);
+      toast(n ? ('已填回「' + x.label + '」的 ' + n + ' 个参数') : '模板里的参数与当前表单对不上，可能工具 schema 变了', n ? 'ok' : 'warn');
+    };
+  });
+  box.querySelectorAll('[data-del]').forEach((b) => {
+    b.onclick = (ev) => {
+      ev.stopPropagation();
+      const x = _tplsFor(t.name)[Number(b.getAttribute('data-del'))];
+      if (!x) return;
+      _delTpl(t.name, x.label);
+      _renderTplBlock(t);
+      toast('已删除模板「' + x.label + '」', 'ok');
+    };
+  });
+}
+
+/** 「存进课题日志」按钮只在有当前课题时可点。 */
+function _syncProjBtn() {
+  const b = $id('tw-to-proj');
+  if (!b) return;
+  const p = currentProject();
+  b.disabled = !p;
+  b.title = p
+    ? ('把这组参数记进课题「' + p.name + '」的操作日志')
+    : '还没有当前课题：先到「课题」页新建或选中一个';
+}
+
+function _collectParams(t) {  const form = $id('tw-form');
   if (!form) return {};
   const out = {};
   let missing = [];
@@ -185,6 +331,8 @@ function _openDrawer(t) {
   _syncDrawerHead(t);
   body.innerHTML = _drawerHtml(t);
   mask.classList.add('show');
+  _renderTplBlock(t);
+  _syncProjBtn();
 
   // 「用示例值」一键填充
   body.querySelectorAll('[data-fill]').forEach(b => {
@@ -217,10 +365,46 @@ function _openDrawer(t) {
       } catch (e) {
         text = '调用工具 ' + (t.cn || t.name) + '（' + t.name + '）';
       }
+      _touchRecent(t.name, args);   // 最近使用：置顶到下次打开工具页
       _sendToChat(text, payload);
       closeToolDrawer();
     };
   }
+
+  // 存为参数模板
+  const st = $id('tw-save-tpl');
+  if (st) st.onclick = async () => {
+    const { args, missing } = _collectParams(t);
+    if (missing && missing.length) { toast('先把必填参数填上再存模板：' + missing.join('、'), 'err'); return; }
+    if (!Object.keys(args).length) { toast('还没有填任何参数，模板是空的', 'warn'); return; }
+    const label = await promptDialog({
+      title: '存为参数模板',
+      message: '给这组参数起个能认出来的名字，下次点名称就能一键填回。',
+      label: '模板名称',
+      value: _argsSummary(args, 40),
+      placeholder: '例：XRD 预处理 · SG 平滑 7 点',
+      okText: '保存模板',
+    });
+    if (label == null) return;
+    const nm = String(label || '').trim();
+    if (!nm) { toast('名称不能为空', 'err'); return; }
+    _saveTpl(t.name, nm, args);
+    _renderTplBlock(t);
+    toast('已存模板「' + nm + '」', 'ok');
+  };
+
+  // 存进课题操作日志
+  const tp = $id('tw-to-proj');
+  if (tp) tp.onclick = () => {
+    const { args } = _collectParams(t);
+    if (!currentProject()) { toast('先到「课题」页新建或选一个当前课题', 'warn'); return; }
+    const ok = linkItem('tool', {
+      // id 里带上时间戳与工具名：同一工具多次调用要各留一条，跳转时再从 id 里取工具名
+      id: 'tool|' + t.name + '|' + Date.now(),
+      title: (t.cn || t.name) + '：' + _argsSummary(args, 54),
+    });
+    toast(ok ? ('已记进课题「' + currentProject().name + '」的操作日志') : '写入课题失败', ok ? 'ok' : 'err');
+  };
 
   const cp = $id('tw-copy');
   if (cp) cp.onclick = () => _copy(t.name, '已复制工具名 ' + t.name + '，去「智能对话」中调用');
@@ -274,7 +458,14 @@ function _copy(text, msg) {
 function _match(t) {
   const q = TOOL_FILTER.q;
   if (TOOL_FILTER.onlyAvailable && t.available === false) return false;
-  if (TOOL_FILTER.cat !== '全部' && TOOL_FILTER.cat !== '全部技能' && t.cat !== TOOL_FILTER.cat) return false;
+  const cat = TOOL_FILTER.cat;
+  if (cat === '★ 收藏') {
+    if (!_isFav(t.name)) return false;
+  } else if (cat === '最近使用') {
+    if (_recents().every(x => x.name !== t.name)) return false;
+  } else if (cat !== '全部' && cat !== '全部技能' && t.cat !== cat) {
+    return false;
+  }
   if (!q) return true;
   // 搜索覆盖：中英文名 + 中英文描述 + 分类（skill 走category_cn）
   const hay = [t.name, t.cn, t.desc, t.desc_cn, t.category, t.category_cn, t.scope]
@@ -290,11 +481,14 @@ export function renderToolGrid() {
   const src = isSkillMode
     ? (TOOL_DATA.skills || [])
     : (TOOL_DATA.material || []).concat((TOOL_DATA.general && TOOL_DATA.general.items) || []);
-  const list = src.filter(_match);
+  const list = _sortTools(src.filter(_match), isSkillMode);
 
   if (!list.length) {
     grid.innerHTML = '<div style="color:var(--ml-text-faint);font-size:13px;padding:40px;text-align:center">' +
-      (TOOL_FILTER.q ? '没有匹配「' + esc(TOOL_FILTER.q) + '」的条目' : '暂无条目') + '</div>';
+      (TOOL_FILTER.q ? '没有匹配「' + esc(TOOL_FILTER.q) + '」的条目'
+        : (TOOL_FILTER.cat === '★ 收藏' ? '还没有收藏：点工具卡右上角的 ☆，之后会置顶'
+          : (TOOL_FILTER.cat === '最近使用' ? '还没有用过工具：在抽屉里点「发送到对话框」后会记在这里'
+            : '暂无条目'))) + '</div>';
     return;
   }
 
@@ -313,20 +507,78 @@ export function renderToolGrid() {
       : (t.cat + (t.available === false ? ' · 不可用' : ''));
     const badge = (t.params_detail && t.params_detail.length)
       ? '<span class="tt-badge">' + t.params_detail.length + ' 参数</span>' : '';
+    const tplN = _tplsFor(t.name).length;
+    const tplBadge = tplN
+      ? '<span class="tt-badge tt-badge-tpl" title="本机已存 ' + tplN + ' 组参数模板">' + tplN + ' 模板</span>' : '';
+    const fav = _isFav(t.name);
     return '<div class="tool-tile" data-name="' + esc(t.name) + '" data-kind="' +
       (isSkill ? 'skill' : 'tool') + '" tabindex="0" title="点击查看详情">' +
+      '<button type="button" class="tt-fav' + (fav ? ' on' : '') + '" data-fav="' + esc(t.name) + '"' +
+        ' aria-pressed="' + (fav ? 'true' : 'false') + '"' +
+        ' title="' + (fav ? '取消收藏' : '收藏并置顶') + '" aria-label="' + (fav ? '取消收藏' : '收藏') + '">' +
+        (fav ? '★' : '☆') + '</button>' +
       '<div class="tt-icon" style="background:' + c + '1f;color:' + c + '">' + esc(label[0]) + '</div>' +
       '<div class="tt-name">' + esc(label) + '</div>' +
       '<div class="tt-mono">' + esc(t.name) + '</div>' +
       '<div class="tt-desc">' + esc(descText) + '</div>' +
-      '<div class="tt-foot"><span class="tt-cat">' + esc(meta) + '</span>' + badge + '</div>' +
+      '<div class="tt-foot"><span class="tt-cat">' + esc(meta) + '</span>' + tplBadge + badge + '</div>' +
       '</div>';
   }).join('');
+}
+
+/** 排序：最近使用按使用顺序；其余收藏置顶、组内保持目录原序。 */
+function _sortTools(list) {
+  if (TOOL_FILTER.cat === '最近使用') {
+    return list.slice().sort((a, b) => _recentIndex(a.name) - _recentIndex(b.name));
+  }
+  const favs = new Set(_favs());
+  return list.map((t, i) => ({ t: t, i: i }))
+    .sort((x, y) => {
+      const fx = favs.has(x.t.name) ? 0 : 1;
+      const fy = favs.has(y.t.name) ? 0 : 1;
+      return fx !== fy ? fx - fy : x.i - y.i;
+    })
+    .map(x => x.t);
 }
 
 /* ══════════════════════════════════════════════════════════
  * 数据加载
  * ══════════════════════════════════════════════════════════ */
+/** 最近使用卡片：点一条直接回到那个工具的抽屉。 */
+function _recentCardHtml() {
+  const list = _recents().slice(0, 6);
+  const icon = 'M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0z';
+  if (!list.length) {
+    return psCard('最近使用', icon,
+      '<div class="ps-recent-empty">还没用过工具。在抽屉里点「发送到对话框」后会记在这里，最多 12 条。</div>');
+  }
+  return psCard('最近使用', icon, list.map(r =>
+    '<button type="button" class="ps-recent" data-tool="' + esc(r.name) + '" title="打开这个工具的详情">' +
+    '<span class="psr-n">' + esc(r.name) + '</span>' +
+    '<span class="psr-a">' + esc(_argsSummary(r.args, 44)) + '</span></button>').join(''));
+}
+
+/** 用了工具之后侧栏要立刻变，不然"最近使用"要等下次刷新页面才出现。 */
+function _refreshRecent() {
+  const el = $id('tools-recent-card');
+  if (!el) return;
+  el.innerHTML = _recentCardHtml();
+  el.querySelectorAll('.ps-recent').forEach(b => {
+    b.onclick = () => openToolByName(b.getAttribute('data-tool'));
+  });
+}
+
+/** 按名字找工具并开抽屉（课题页「工具调用」条目跳转用）。 */
+export function openToolByName(name) {
+  const src = (TOOL_DATA.material || [])
+    .concat((TOOL_DATA.general && TOOL_DATA.general.items) || [])
+    .concat(TOOL_DATA.skills || []);
+  const hit = src.find(x => x.name === name);
+  if (!hit) { toast('工具目录里没找到 ' + name + '（可能已下线）', 'warn'); return false; }
+  _openDrawer(hit);
+  return true;
+}
+
 export async function loadTools() {
   const grid = $id('tool-grid');
   if (grid) grid.innerHTML = '<div style="color:var(--ml-text-faint);font-size:13px;padding:40px;text-align:center">加载中…</div>';
@@ -367,7 +619,7 @@ export async function loadTools() {
   // 分类标签（后端动态下发，避免前端写死）
   const tags = $id('tool-tags');
   if (tags) {
-    const cats = ['全部'].concat(d.categories || []);
+    const cats = ['全部', '★ 收藏', '最近使用'].concat(d.categories || []);
     if (skills.length) cats.push('全部技能');
     tags.innerHTML = cats.map(c =>
       '<span class="tag' + (c === TOOL_FILTER.cat ? ' active' : '') + '" data-cat="' + esc(c) + '">' +
@@ -389,15 +641,21 @@ export async function loadTools() {
         '<div class="ps-stat"><span>材料科研工具</span><b>' + (d.totals ? d.totals.material : d.material_count) + '</b></div>' +
         '<div class="ps-stat"><span>通用能力</span><b>' + (d.totals ? d.totals.general : gen.count) + '</b></div>' +
         '<div class="ps-stat"><span>技能</span><b>' + skills.length + '</b></div>' +
+        '<div class="ps-stat"><span>收藏</span><b>' + _favs().length + '</b></div>' +
         (catRows ? '<div class="ps-sec">通用能力分类</div>' + catRows : '') +
         (skillRows ? '<div class="ps-sec">技能来源</div>' + skillRows : '')) +
+      '<div id="tools-recent-card">' + _recentCardHtml() + '</div>' +
       psCard('使用说明', 'M12 8v4M12 16h.01',
         '<div style="font-size:12px;line-height:1.9;color:var(--ml-text-dim)">' +
         '· 点任意卡片<b>查看详情</b>：参数、示例、来源<br>' +
+        '· 点卡片右上角 ☆ <b>收藏置顶</b>，下次排在最前面<br>' +
+        '· 填好参数可<b>存为模板</b>，下次一键填回；也可<b>存进课题日志</b><br>' +
         '· 点「复制工具名」到智能对话中调用<br>' +
-        '· 技能库：agent 新装/自更新的 skill <b>自动出现</b>在此<br>' +
         '<span style="color:var(--ml-text-faint);font-size:11px">材料工具由插件注册；通用能力来自 Agent 核心（已按可调用性过滤）。</span>' +
         '</div>');
+    ts.querySelectorAll('.ps-recent').forEach(b => {
+      b.onclick = () => openToolByName(b.getAttribute('data-tool'));
+    });
   }
 
   renderToolGrid();
@@ -527,6 +785,17 @@ export function bindToolsPage() {
   const tGrid = $id('tool-grid');
   if (tGrid) {
     const open = e => {
+      // 卡片右上角的星：只切收藏，不要顺手拉开抽屉
+      const fav = e.target.closest('.tt-fav');
+      if (fav) {
+        e.preventDefault();
+        e.stopPropagation();
+        const name = fav.getAttribute('data-fav');
+        const nowFav = _toggleFav(name);
+        renderToolGrid();
+        toast(nowFav ? ('已收藏 ' + name + '，列表里置顶') : ('已取消收藏 ' + name), 'ok');
+        return;
+      }
       const tile = e.target.closest('.tool-tile');
       if (!tile) return;
       const name = tile.getAttribute('data-name');
