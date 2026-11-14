@@ -162,6 +162,54 @@ input,textarea,select{font-family:inherit;font-size:13px}
   filter:drop-shadow(0 0 14px rgba(var(--ml-sky-rgb),.22))}
 :root[data-mode="light"] .brand-name{filter:none}
 .brand-sub{font-size:10px;color:var(--ml-text-faint);letter-spacing:.14em;margin-top:3px}
+/* 任务气泡：长任务（论文生成 / 对话回答 / 实验方案 / 知识库导入）的全站可见入口 */
+.task-bubble{position:absolute;top:15px;right:12px;width:26px;height:26px;padding:0;display:flex;align-items:center;
+  justify-content:center;gap:0;color:var(--ml-text-faint);background:var(--ml-card-deep);border:1px solid var(--ml-card-border);
+  border-radius:100px;cursor:pointer;transition:color .18s,border-color .18s,background .18s,transform .3s var(--ml-jelly)}
+.task-bubble svg{width:14px;height:14px;flex:none}
+.task-bubble:hover{color:var(--ml-accent);border-color:rgba(var(--ml-sky-rgb),.35);background:rgba(var(--ml-sky-rgb),.08)}
+.task-bubble.busy{color:var(--ml-warn);border-color:rgba(var(--ml-warn-rgb),.45);background:rgba(var(--ml-warn-rgb),.12);animation:taskPulse 1.9s ease-in-out infinite}
+.task-bubble.busy svg{animation:taskSpin 2.6s linear infinite}
+.task-bubble:focus-visible{outline:2px solid var(--ml-accent);outline-offset:2px}
+.task-bubble .tb-n{position:absolute;top:-6px;right:-6px;min-width:14px;height:14px;padding:0 3px;display:none;
+  align-items:center;justify-content:center;font:700 9.5px/1 var(--mono);color:var(--ml-bg);background:var(--ml-warn);border-radius:100px}
+@keyframes taskPulse{0%,100%{box-shadow:0 0 0 0 rgba(var(--ml-warn-rgb),.28)}50%{box-shadow:0 0 0 5px rgba(var(--ml-warn-rgb),0)}}
+@keyframes taskSpin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+/* 任务面板 */
+.task-panel{position:fixed;left:16px;top:70px;width:min(330px,92vw);max-height:min(62vh,520px);display:flex;flex-direction:column;
+  background:var(--ml-card-solid);border:1px solid var(--ml-card-border);border-radius:var(--radius-l);
+  box-shadow:var(--ml-shadow-modal);overflow:hidden;z-index:1120;opacity:0;transform:translateY(-6px) scale(.985);
+  transition:opacity .2s,transform .24s var(--ml-jelly);backdrop-filter:blur(var(--ml-glass-blur));-webkit-backdrop-filter:blur(var(--ml-glass-blur))}
+.task-panel.show{opacity:1;transform:none}
+.task-panel[hidden]{display:none}
+.tp-head{display:flex;align-items:center;gap:8px;padding:12px 13px 10px;border-bottom:1px solid var(--ml-card-border)}
+.tp-head b{font-size:12.5px}
+.tp-head span{font-size:10.5px;color:var(--ml-text-faint);margin-right:auto}
+.tp-x{width:22px;height:22px;padding:0;font:13px/1 inherit;color:var(--ml-text-faint);background:transparent;border:0;cursor:pointer;border-radius:var(--radius-s)}
+.tp-x:hover{color:var(--ml-text);background:var(--ml-card-deep)}
+.tp-body{flex:1;overflow-y:auto;padding:4px 6px 8px}
+.tp-sec{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--ml-text-faint);padding:9px 7px 5px}
+.tp-empty{font-size:11.5px;line-height:1.75;color:var(--ml-text-faint);padding:12px 8px}
+.tp-row{display:flex;align-items:center;gap:9px;padding:8px 7px;border-radius:var(--radius-m);cursor:default}
+.tp-row[data-page]{cursor:pointer}
+.tp-row[data-page]:hover{background:var(--ml-grad-soft)}
+.tp-row[data-page]:focus-visible{outline:2px solid var(--ml-accent);outline-offset:-1px}
+.tp-ic{width:20px;height:20px;flex:none;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;
+  border-radius:100px;color:var(--ml-text-faint);background:var(--ml-card-deep);border:1px solid var(--ml-card-border)}
+.tp-ic svg{width:12px;height:12px}
+.tp-ic.done{color:var(--ml-ok);border-color:rgba(var(--ml-ok-rgb),.4);background:rgba(var(--ml-ok-rgb),.1)}
+.tp-ic.fail{color:var(--ml-danger);border-color:rgba(var(--ml-danger-rgb),.4);background:rgba(var(--ml-danger-rgb),.1)}
+.tp-ic.cancel{color:var(--ml-text-faint)}
+.tp-ic.busy{color:var(--ml-warn);border-color:rgba(var(--ml-warn-rgb),.4);background:rgba(var(--ml-warn-rgb),.1);animation:taskPulse 1.9s ease-in-out infinite}
+.tp-main{min-width:0;flex:1}
+.tp-t{font-size:11.5px;font-weight:600;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tp-d{font-size:10.5px;color:var(--ml-text-faint);line-height:1.4;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tp-time{font:10px/1 var(--mono);color:var(--ml-text-faint);flex:none}
+.tp-foot{padding:7px 9px;border-top:1px solid var(--ml-card-border);display:flex;justify-content:flex-end}
+.tp-clear{padding:4px 9px;font:11px/1.2 inherit;color:var(--ml-text-faint);background:transparent;
+  border:1px solid var(--ml-card-border);border-radius:var(--radius-m);cursor:pointer}
+.tp-clear:hover{color:var(--ml-danger);border-color:rgba(var(--ml-danger-rgb),.4);background:rgba(var(--ml-danger-rgb),.06)}
 
 /* ═══════ 侧栏 ═══════ */
 #sidebar{width:216px;min-width:216px;background:rgba(var(--ml-panel-rgb),.55);backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);-webkit-backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);border-right:1px solid var(--ml-card-border);display:flex;flex-direction:column}
@@ -2526,6 +2574,13 @@ input,textarea,select{font-family:inherit;font-size:13px}
         <div class="brand-name ml-display">matlens</div>
         <div class="brand-sub">材料之镜 · AGENT</div>
       </div>
+      <button type="button" class="task-bubble" id="btn-tasks" aria-haspopup="dialog" aria-expanded="false"
+              title="任务中心 · 查看进行中的任务与最近完成">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>
+        </svg>
+        <span class="tb-n" id="task-bubble-n">0</span>
+      </button>
     </div>
     <nav class="nav" id="nav">
       <div class="nav-group">研究线</div>
@@ -3753,6 +3808,17 @@ input,textarea,select{font-family:inherit;font-size:13px}
 </div>
 
 <div class="cite-pop" id="cite-pop"></div>
+<!-- 任务中心面板（P2-7）：气泡点开的浮层，进行中 + 最近完成 -->
+<div class="task-panel" id="task-panel" role="dialog" aria-label="任务中心" hidden>
+  <div class="tp-head">
+    <b>任务中心</b>
+    <span id="task-panel-sub">没有进行中的任务</span>
+    <button type="button" class="tp-x" id="task-panel-x" aria-label="关闭">✕</button>
+  </div>
+  <div class="tp-body" id="task-panel-body"></div>
+  <div class="tp-foot"><button type="button" class="tp-clear" id="task-clear">清空历史</button></div>
+</div>
+
 <div id="toast"></div>
 
 <script>

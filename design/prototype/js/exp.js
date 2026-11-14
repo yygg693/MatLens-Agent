@@ -4,6 +4,8 @@
 import { esc, $id, toast, renderMarkdown, jget, jpost, jdel, _cssVar } from './core.js';
 import { confirmDialog, promptDialog } from './dialog.js';
 import { linkItem } from './project.js';
+// 2026-11-14 P2-7：方案生成进任务中心
+import { startTask } from './tasks.js';
 
 // 2026-11-12：模板色/分类色改为读皮肤令牌（k 是令牌名，读不到再退回原始 hex）
 const EXP_TPL_META = {
@@ -105,10 +107,21 @@ export async function generateExp() {
   if (!goal) { toast('请输入研究目标'); return; }
   const btn = $id('btn-exp-generate');
   if (btn) { btn.textContent = '生成中…'; btn.disabled = true; }
-  const d = await jpost('/api/experiment/generate', { goal: goal, template: expTpl });
+  const task = startTask({ kind: 'experiment', title: '实验方案 · ' + goal.slice(0, 26), detail: '按模板生成中…', page: 'experiment' });
+  let d = null;
+  try {
+    d = await jpost('/api/experiment/generate', { goal: goal, template: expTpl });
+  } catch (e) {
+    task.fail(e && e.message ? e.message : '请求中断');
+  }
   if (btn) { btn.textContent = '生成方案'; btn.disabled = false; }
   const el = $id('exp-result');
-  if (!d || !d.ok) { el.innerHTML = '<div style="color:var(--ml-danger);font-size:13px">' + esc((d && d.detail) || '生成失败') + '</div>'; return; }
+  if (!d || !d.ok) {
+    if (d) task.fail((d && d.detail) || '生成失败');
+    el.innerHTML = '<div style="color:var(--ml-danger);font-size:13px">' + esc((d && d.detail) || '生成失败') + '</div>';
+    return;
+  }
+  task.done('方案已生成：' + ((d.steps || []).length) + ' 步 · ' + ((d.reagents || []).length) + ' 种试剂');
   el.innerHTML = renderProtocol(d);
   lastExpData = d;
   // 新方案：重置自动保存签名并重挂定时器（autosave 开关由 settings 决定）

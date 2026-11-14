@@ -52,6 +52,8 @@ import { bindShell, setPage } from './shell.js';
 import { initProject } from './project.js';
 // 2026-11-13：全站命令面板 ⌘K（P2-3）
 import { initPalette } from './palette.js';
+// 2026-11-14：全局任务中心（P2-7）
+import { initTasks } from './tasks.js';
 
 /* ── 右侧辅助栏填充 ────────────────────────────────────── */
 function fillSidePanels() {
@@ -313,6 +315,7 @@ function exposeWindow() {
   bindShell();           // 导航切页 / Enter 发送 / 发送停止按钮 / 会话搜索（2026-11-12 自内联层迁入）
   initProject();         // 课题页 + 各页「当前课题」chip（2026-11-13 P2-1）
   initPalette();         // ⌘K 命令面板（2026-11-13 P2-3）
+  initTasks();           // 全局任务中心：气泡 + 进行中/历史（2026-11-14 P2-7）
   // 课题页里点一条资源 → 跳到它所在的页面
   document.addEventListener('ml:projectjump', (e) => {
     const d = (e && e.detail) || {};

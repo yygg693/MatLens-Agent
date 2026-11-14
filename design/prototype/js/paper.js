@@ -7,6 +7,8 @@ import { confirmDialog } from './dialog.js';
 import { linkItem, unlinkItem } from './project.js';
 // 2026-11-13（P2-2a）：每步留快照 + 版本差异对比
 import { snapshotAll, versionCount, openVersions, clearVersions } from './paper-vers.js';
+// 2026-11-14 P2-7：7 步生成进任务中心
+import { startTask } from './tasks.js';
 
 export const PAPER_STAGES = ['topic', 'search', 'outline', 'write', 'quality', 'review', 'export'];
 export const PAPER_LABELS = {
@@ -526,6 +528,13 @@ export async function runPaperStep(stage) {
   if (genLabel) genLabel.textContent = stage === 'quality' ? '● 本地规则巡检中…' : '● 正在生成（AI 流式输出）…';
   pError = '';
   let cancelled = false;
+  const task = startTask({
+    kind: 'paper',
+    title: '论文生成 · ' + ((curPaper && curPaper.title) || '未命名') + ' · ' + (PAPER_LABELS[stage] || stage),
+    detail: stage === 'quality' ? '本地规则巡检…' : '等待模型首个输出…',
+    page: 'paper',
+  });
+  let _lastLen = 0;
   _paperAbort = new AbortController();
   try {
     const res = await fetch('/api/papers/' + curPaper.id + '/run/' + stage, { method: 'POST', signal: _paperAbort.signal });
@@ -543,12 +552,18 @@ export async function runPaperStep(stage) {
         let d; try { d = JSON.parse(f.slice(6)); } catch (_) { continue; }
         handlePaperEvent(d);
       }
+      // 每 200 字刷一次，别把任务面板打成高频重排
+      const nowLen = (streamEl && streamEl.textContent) ? streamEl.textContent.length : 0;
+      if (nowLen - _lastLen >= 200) { _lastLen = nowLen; task.update('已输出 ' + nowLen + ' 字…'); }
     }
   } catch (e) {
     if (e && e.name === 'AbortError') { cancelled = true; if (genLabel) genLabel.textContent = '✕ 已取消生成'; }
     else if (genLabel) genLabel.textContent = '生成中断：' + (e.message || e);
   }
   _paperAbort = null;
+  if (cancelled) task.cancel('已手动取消（已生成的部分保留）');
+  else if (pError) task.fail(pError);
+  else task.done(stage === 'export' ? '导出完成' : '「' + (PAPER_LABELS[stage] || stage) + '」已完成');
   if (cancelBtn) cancelBtn.style.display = 'none';
   if (!cancelled && !pError) _paperMode = 'view';
   await selectPaper(curPaper.id);

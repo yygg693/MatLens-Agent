@@ -19,6 +19,8 @@ import { confirmDialog, promptDialog } from './dialog.js';
 import { openMenu } from './menu.js';
 import { linkItem, unlinkItem } from './project.js';
 import { openDocPage } from './kb-doc.js';
+// 2026-11-14 P2-7：导入/建索引进任务中心（几十篇 PDF 要好几分钟）
+import { startTask } from './tasks.js';
 
 /* 文献行「⋯」菜单的线性图标（与会话列表同一套笔画语言） */
 const IC_BOOK = '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>';
@@ -410,16 +412,24 @@ export async function importByPaths() {
   const paths = v.split(/[,，;；\n]/).map(x => x.trim()).filter(Boolean);
   if (!paths.length) return;
   toast('正在导入 ' + paths.length + ' 个路径…');
+  const task = startTask({ kind: 'kb', title: '知识库导入 · ' + paths.length + ' 个文件', detail: paths[0] ? ('从 ' + paths[0].split(/[\\/]/).pop()) : '', page: 'kb' });
   try {
     const r = await jpost('/api/kb/' + encodeURIComponent(S.kb.name) + '/import', { paths });
     if (r && r.ok !== false) {
-      toast('导入完成：' + (r.added != null ? r.added : paths.length) + ' 篇', 'ok');
+      const added = (r.added != null ? r.added : paths.length);
+      task.done('导入完成：' + added + ' 篇新增索引');
+      toast('导入完成：' + added + ' 篇', 'ok');
       loadDocs(S.kb.name); loadKb();
       switchKbTab('docs');
     } else {
-      toast('导入失败：' + ((r && (r.error || r.detail)) || '未知错误'), 'err');
+      const msg = (r && (r.error || r.detail)) || '未知错误';
+      task.fail(msg);
+      toast('导入失败：' + msg, 'err');
     }
-  } catch (e) { toast('导入失败：' + (e.message || e), 'err'); }
+  } catch (e) {
+    task.fail(e && e.message ? e.message : '请求中断');
+    toast('导入失败：' + (e.message || e), 'err');
+  }
 }
 
 export async function createKb() {
@@ -445,8 +455,10 @@ export async function uploadKbFiles(files) {
   if (!S.kb) { toast('请先选择知识库'); return; }
   if (!files || !files.length) return;
   toast('正在上传并索引 ' + files.length + ' 个文件…');
+  const task = startTask({ kind: 'kb', title: '知识库上传 · ' + files.length + ' 个文件', detail: '逐个上传并建索引…', page: 'kb' });
   let ok = 0, fail = 0;
   for (const f of files) {
+    task.update('上传 ' + (ok + fail + 1) + '/' + files.length + '：' + f.name + '（成功 ' + ok + ' · 失败 ' + fail + '）');
     try {
       const fd = new FormData();
       fd.append('file', f);
@@ -459,6 +471,8 @@ export async function uploadKbFiles(files) {
       } else fail++;
     } catch (e) { fail++; }
   }
+  if (ok) task.done('成功 ' + ok + ' 篇' + (fail ? (' · 失败 ' + fail + ' 篇') : ''));
+  else task.fail('全部失败（' + fail + ' 篇）');
   toast('完成：成功 ' + ok + ' 篇' + (fail ? ('，失败 ' + fail + ' 篇') : ''), fail ? 'err' : 'ok');
   loadKb(); loadDocs(S.kb.name);
 }

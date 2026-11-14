@@ -19,6 +19,8 @@ import {
 import { sendMsg, startStream, stop, injectSSEDeps } from './chat_sse.js';
 // 2026-10-15 拆分：输入框增强（自动增高/ 草稿 / 历史 / 图片拖入）
 import { autoGrow, initInputEnhance, afterSend } from './chat_input.js';
+// 2026-11-14 P2-7：长任务进任务中心
+import { startTask } from './tasks.js';
 
 // 注入工具卡模块所需的回调（避免 chat.js ↔ chat_toolcards.js 循环依赖）。
 // 放在 initInputTools() 里做而非模块顶层：ESM 的 import 声明会被提升，
@@ -72,6 +74,16 @@ function _flushStreamRender() {
 }
 export function setBusy(b) {
   S.streaming = b;
+  // 一轮回答可能几十秒：在任务中心留一条，切到别的页面也能看见还在跑
+  if (b) {
+    if (!S._busyTask) {
+      const title = (S.session && S.session.title) ? ('对话回答 · ' + S.session.title) : '对话回答 · 新会话';
+      S._busyTask = startTask({ kind: 'chat', title: title, detail: '等待模型响应…', page: 'chat' });
+    }
+  } else if (S._busyTask) {
+    S._busyTask.done('本轮回答结束');
+    S._busyTask = null;
+  }
   const stopBtn = $id('btn-stop'); if (stopBtn) stopBtn.style.display = b ? 'flex' : 'none';
   const sendBtn = $id('btn-send'); if (sendBtn) sendBtn.style.display = b ? 'none' : 'flex';
   const st = $id('chat-status'); if (!st) return;
