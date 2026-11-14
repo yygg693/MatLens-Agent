@@ -10,7 +10,7 @@
 | P2-1 课题主线 | 软课题（会话/文献/论文/实验归属）+ 课题页 + 各页当前课题 chip + 导出日志 | 已完成、已验证 |
 | P2-2 论文闭环 | 版本历史与 diff（已做）；引用审计面板 / 图表插入论文（未做） | 部分完成（P2-2a） |
 | P2-3 命令面板 | ⌘K 跨页搜会话·文献·记忆·工具·课题·皮肤 | 已完成、已验证 |
-| P2-4 记忆 provenance | 来源可追溯 + 分类可纠正 | 未开始 |
+| P2-4 记忆 provenance | 来源可追溯 + 分类可纠正 | 已完成、已验证 |
 | P2-5 文献详情页 | 题录/摘要/分块/被引用处 | 未开始 |
 | P2-6 工具工作流 | 收藏置顶 / 参数模板 / 存进课题日志 | 未开始 |
 | P2-7 全局任务中心 | 顶栏任务气泡（进行中 + 历史） | 未开始 |
@@ -183,4 +183,61 @@
 - **diff 是行级，不是字符级**：中文长段落改写会整行标红/标绿，看得清"改了哪段"，但看不出"改了几个字"。
 - **不会自动清理**：删论文会清，但手动删步骤内容后旧快照仍在（这正是要的），代价是 localStorage 会慢慢变大（每步 12 条上限兜底）。
 - **引用审计面板、图表插入论文两项没做**：它们要读写作步正文里的 `[n]` 与检索步 `refs` 对齐、以及实验页图表的导出链路，属于 P2-2b。
+
+---
+
+## P2-4 记忆来源与分类的人工纠正（已完成）
+
+### 问题
+
+记忆页有 105 条、分类 chip 五个、来源一栏几乎全空：**没有一条记忆能回答"这是从哪来的"**。自动抽出来的分类也错得没处改——写「锌空气电池」的条目落到「其他」，用户只能看着。评审 3.1 里"来源可追溯 + 分类可纠正"就是这一条。
+
+### 探查结论（为什么没走 provider）
+
+`mem0_update` 只接受 `text`，四个 backend 的 `update(memory_id, text)` 签名都不带 metadata。要改就得同时改 4 个 provider（mem0 / honcho / supermemory / byterover），成本远超这一批的收益。
+
+改为**后端本地标注账本**（与既有 `mem0_supersede.json` 同一思路）：
+
+- 新文件 `mem0_annotations.json`（`get_matlens_home()` 下），结构 `{id: {category?, source_type?, source_ref?, confidence?, at}}`
+- `_annotations()` 按 mtime 缓存 —— 列表逐行调用也只有一次磁盘读；`_set_annotation()` 原子写（tmp + `os.replace`）
+- 四项**全部清空时删掉整条**，不留 `{"at": ...}` 空壳（这是第一版真 bug：清空后 `annotated` 一直是 true，列表里"已标注"徽标擦不掉）
+- `delete_memory` 顺手清账，避免 id 回收后标注串到别人身上
+
+### 后端 `matlens_kit/api/mem_api.py`
+
+- `_normalize()`：读账本覆盖 `category / source_type / source_ref / confidence`，并补 `annotated` / `annotated_at`（四项至少一项有值才标）
+- `UpdateMemoryReq` 放宽：`text` 变可选；新增 `category / source_type / source_ref`；`confidence` 接受数字或空字符串（空 = 清除）。只写标注时不动正文
+- `update_memory()`：改正文走 `mem0_update`、改标注写账本，最后回读合并后的整条记录返回
+- `memory_facet()`：分类/来源统计先读标注账本再计数 —— 否则左栏治理数字与中栏列表会对不上
+- `delete_memory()`：删除时清掉该 id 的标注
+
+### 前端 `js/graph.js`
+
+- `_cleanMemText()`：剥掉正文自带的 `[用户]/[材料]/[结论]/[实验]/[其他]` 与 `[user]/[assistant]` 前缀。列表、右栏正文都走清洗后的文本（编辑弹窗仍给原文，改的是真身）
+- `SOURCE_LABELS` 补 `session / paper / manual`；新增 `SOURCE_OPTIONS`（下拉顺序：对话 / 文献 / 论文 / 用户陈述 / Agent 推断 / 网络导入 / 手动标注）
+- `rowHtml`：加了 `.mr-anno`「已标注」徽标，hover 显示标注时间
+- `renderDetail()` 插入 `_provBlock(item)`：分类下拉、来源下拉、引用输入、「打开来源」（来源=对话且有引用时出现）、「清除标注」（已标注时出现）、「保存标注」、状态文案
+- `_bindProvBlock()`：`PATCH /api/memory/{id}`，成功后**就地改内存对象**再 `renderRows / renderOverview / renderDetail`，不整页重拉；清除走 `loadMemories()` 回到自动分类
+- 「打开来源」：切到对话页后调 `window.selectSession(ref)`，引用不是有效 id 时给 warn toast
+
+### `index.html`
+
+`.mc-prov` 一整套令牌化：卡片走 `--ml-card-deep` + `--ml-card-border` + `--radius-m`，输入框走 `--ml-input-bg`、聚焦描边 `rgba(var(--ml-sky-rgb), .5)`。窄右栏下的换行规则（标题不拆词、副文案可折、引用输入 `flex-basis:120px`）是照着 280px 宽实测调的。
+
+### 验证（`p2_mem_prov.py`，14 条全 PASS）
+
+- 记忆列表 105 行加载出来（首版断言 2.2s 就数行，行还没渲染完 → 改为 `wait_for_selector`）
+- 挑一条原文以 `[用户]` 开头的（`2296f2e3…`），列表渲染文本已剥掉前缀，接口里原文未动
+- 选中一条 → 右栏出现「来源与分类」块与两个下拉；改成「材料 / 对话 / 引用 id」保存 → `annotated` 徽标上屏，`GET /api/memory` 里 `category=材料`、`source_type=session`、`source_ref` 一致
+- 「打开来源」出现；点「清除标注」后接口回到 `annotated=false`、分类回到自动值「其他」
+- 无 JS 报错；28 个 JS 模块 `node --check` 0 bad；后端 `py_compile` 过
+- 深色 / paper / celadon 三套皮肤实测面板可读（截图 `p2-mem-prov.png`、`p2-mem-prov-paper.png`）
+
+### 取舍与遗留
+
+- **标注只在本机**：换机器或清 `~/.matlens` 就没了。它刻意不写 provider 存储，所以也不会有"污染模型记忆"的风险。
+- **只覆盖四项**：正文以外的 metadata 没有开放（比如自定义标签、时间）。真要做全量元数据编辑，还是得等 provider 抽象出 `update_metadata`。
+- **分类是多选一的封闭集合**：`CAT_ORDER` 五个值。用户想加"方法"这种新分类要改代码；后续可以让账本里的 `category` 自由取值，前端下拉接受自定义项。
+- **`confidence` 只能标 0–1**：没法标"确定/推测"这种文字档。前端目前也没暴露这个入口（只有接口支持）。
+- **来源引用没有校验**：填什么就存什么，"打开来源"失败时只在 toast 里提示，不会回滚已存的引用。
 

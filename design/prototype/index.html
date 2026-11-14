@@ -2354,6 +2354,27 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .pvm-foot{display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--ml-card-border);flex:none}
 .pvm-foot span{flex:1;min-width:0;font-size:11.5px;color:var(--ml-text-dim)}
 
+/* ═══════ 记忆来源与分类标注（2026-11-13 P2-4）═════════════════ */
+.mc-prov{margin-top:10px;padding:10px 11px;border:1px solid var(--ml-card-border);
+  border-radius:var(--radius-m);background:var(--ml-card-deep)}
+.mc-prov-h{display:flex;align-items:baseline;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.mc-prov-h b{flex:none;white-space:nowrap;font-size:12px;color:var(--ml-text)}
+.mc-prov-h span{flex:1 1 120px;min-width:0;font-size:11px;line-height:1.5;color:var(--ml-text-dim)}
+.mc-prov-h i{margin-left:auto;flex:none;font-style:normal;font-size:10.5px;color:var(--ml-text-dim)}
+.mc-prov-h i.on{color:var(--ml-sky)}
+.mc-prov-r{display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap}
+.mc-prov-r.tight{justify-content:flex-end;margin-top:8px}
+.mc-prov-r.ref input{flex:1 1 120px}
+.mc-prov-r.ref #prov-open{flex:none}
+.mc-prov-r label{flex:none;font-size:11px;color:var(--ml-text-dim);min-width:26px}
+.mc-prov-r label.w{margin-left:8px}
+.mc-prov-r select,.mc-prov-r input{flex:1;min-width:0;padding:4px 7px;color:var(--ml-text);
+  background:var(--ml-input-bg);border:1px solid var(--ml-card-border);border-radius:var(--radius-s);
+  font:11.5px/1.5 inherit;outline:none}
+.mc-prov-r select:focus,.mc-prov-r input:focus{border-color:rgba(var(--ml-sky-rgb),.5)}
+.mc-prov-msg{flex:1;min-width:0;font-size:11px;color:var(--ml-text-dim)}
+.mr-anno{color:var(--ml-sky)}
+
 /* ═══════ 界面密度（2026-11-13 P1-B3-⑧）═════════════════════════
    三档挂在 <html data-density>，只覆盖"列表/卡片/设置行"这几处，
    不动字号体系本身——16 套皮肤的圆角阶梯与间距是按现有比例调的，

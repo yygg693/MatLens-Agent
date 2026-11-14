@@ -1139,7 +1139,22 @@ const SOURCE_LABELS = {
   document: '文献',
   agent_inference: 'Agent 推断',
   imported_web: '网络导入',
+  session: '对话',
+  paper: '论文',
+  manual: '手动标注',
 };
+
+/** 人工标注可选的来源类型（顺序 = 下拉里的顺序）。 */
+const SOURCE_OPTIONS = [
+  ['', '（未标注）'],
+  ['session', '对话'],
+  ['document', '文献'],
+  ['paper', '论文'],
+  ['user', '用户陈述'],
+  ['agent_inference', 'Agent 推断'],
+  ['imported_web', '网络导入'],
+  ['manual', '手动标注'],
+];
 
 /** 进入记忆页 / 刷新时调用：清掉选中态再重载。 */
 export function reloadMemories() {
@@ -1487,6 +1502,15 @@ function renderOverview() {
   });
 }
 
+/** 正文里自带的 `[用户]` / `[材料]` 前缀与分类 chip 重复，展示时剥掉（编辑框保留原文）。 */
+function _cleanMemText(text) {
+  let s = String(text || '');
+  const cats = CAT_ORDER.join('|');
+  s = s.replace(new RegExp('^\\s*\\[(' + cats + ')\\]\\s*'), '');
+  s = s.replace(/^\s*\[(用户|助手|user|assistant)\]\s*/i, '');
+  return s;
+}
+
 function rowHtml(m) {
   const cat = m.category || '其他';
   const color = CAT_COLORS[cat] || '#94a3b8';
@@ -1495,13 +1519,14 @@ function rowHtml(m) {
   if (typeof m.confidence === 'number') meta.push('<span>置信度 ' + Math.round(m.confidence * 100) + '%</span>');
   if (m.created_at) meta.push('<span>' + memDate(m.created_at) + '</span>');
   if (m.score) meta.push('<span>相关度 ' + (m.score * 100).toFixed(0) + '%</span>');
+  if (m.annotated) meta.push('<span class="mr-anno" title="来源/分类由人工标注">已标注</span>');
   if (_memSuperseded[String(m.id)]) meta.push('<span style="color:var(--ml-warn)">已合并</span>');
   const sel = String(m.id) === _memSelected ? ' sel' : '';
   const idEsc = escapeHtml(String(m.id || ''));
   return '<div class="mem-row' + sel + '" data-mid="' + idEsc + '" tabindex="0" role="button"' +
-    ' aria-label="查看记忆详情：' + escapeHtml(String(m.memory || '').slice(0, 40)) + '">' +
+    ' aria-label="查看记忆详情：' + escapeHtml(_cleanMemText(m.memory).slice(0, 40)) + '">' +
     '<span class="mr-bar" style="background:' + color + '"></span>' +
-    '<div class="mr-main"><div class="mr-text">' + escapeHtml(m.memory) + '</div>' +
+    '<div class="mr-main"><div class="mr-text">' + escapeHtml(_cleanMemText(m.memory)) + '</div>' +
     '<div class="mr-meta">' + meta.join('') + '</div></div>' +
     '<div class="mr-ops"><button class="edit" data-id="' + idEsc + '" title="编辑">✎</button>' +
     '<button class="del" data-id="' + idEsc + '" title="删除">✕</button></div>' +
@@ -1669,13 +1694,14 @@ function renderDetail() {
     '<div class="d-tags">' + tags.join('') + '</div>' +
     (sup ? '<div class="d-meta" style="color:var(--ml-warn)"><div><span class="k">状态</span>' +
       '<span class="v">已合并到 ' + escapeHtml(String(sup.keep_id || '').slice(0, 8)) + '</span></div></div>' : '') +
-    '<div class="d-text">' + escapeHtml(item.memory) + '</div>' +
+    '<div class="d-text">' + escapeHtml(_cleanMemText(item.memory)) + '</div>' +
     '<div class="d-meta">' +
     (item.source_ref ? '<div><span class="k">来源引用</span><span class="v">' + escapeHtml(item.source_ref) + '</span></div>' : '') +
     (item.created_at ? '<div><span class="k">创建于</span><span class="v">' + memDateTime(item.created_at) + '</span></div>' : '') +
     (item.updated_at ? '<div><span class="k">更新于</span><span class="v">' + memDateTime(item.updated_at) + '</span></div>' : '') +
     '<div><span class="k">ID</span><span class="v">' + escapeHtml(String(item.id || '')) + '</span></div>' +
     '</div>' +
+    _provBlock(item) +
     (simOthers.length ? '<div class="mc-ov-sec"><div class="t">相似记忆 ' + simOthers.length + ' 条</div><div class="mc-sim">' +
       simOthers.map(m => '<div class="s" data-mid="' + escapeHtml(String(m.id)) + '">' + escapeHtml(m.memory) + '</div>').join('') +
       '</div></div>' : '') +
@@ -1698,6 +1724,103 @@ function renderDetail() {
   panel.querySelectorAll('.mc-sim .s').forEach(el => {
     el.onclick = () => { _memSelected = el.dataset.mid; renderRows(); renderDetail(); };
   });
+  _bindProvBlock(panel, item);
+}
+
+/* ── 来源与分类的人工标注（P2-4）─────────────────────────
+ * 记忆原来是"自动抽取完就只能认命"：分类错了没法改，来源一概没有。
+ * 这一块给两个出口：
+ *   · 分类 / 来源类型 / 来源引用都能改，改了立刻影响 chip、筛选与全部统计；
+ *   · 来源是对话 id 时给一个"打开来源"，跳回那次对话。
+ * 写的是后端本地标注账本（mem0_annotations.json），不改 provider 里的正文。
+ */
+function _provBlock(item) {
+  const cat = item.category || '其他';
+  const src = item.source_type || '';
+  const cats = CAT_ORDER.map(c => '<option' + (c === cat ? ' selected' : '') + '>' + escapeHtml(c) + '</option>').join('');
+  const srcs = SOURCE_OPTIONS.map(o => '<option value="' + o[0] + '"' + (o[0] === src ? ' selected' : '') + '>' + escapeHtml(o[1]) + '</option>').join('');
+  return '<div class="mc-prov">' +
+    '<div class="mc-prov-h"><b>来源与分类</b>' +
+      '<span>保存后即时生效</span>' +
+      (item.annotated ? '<i class="on" title="' + escapeHtml(item.annotated_at || '') + '">已标注</i>' : '<i>未标注</i>') +
+    '</div>' +
+    '<div class="mc-prov-r"><label for="prov-cat">分类</label>' +
+      '<select id="prov-cat">' + cats + '</select>' +
+      '<label for="prov-src" class="w">来源</label>' +
+      '<select id="prov-src">' + srcs + '</select></div>' +
+    '<div class="mc-prov-r ref"><label for="prov-ref">引用</label>' +
+      '<input id="prov-ref" type="text" placeholder="对话 id / 文献文件名 / 论文标题" value="' + escapeHtml(item.source_ref || '') + '">' +
+      (src === 'session' && item.source_ref
+        ? '<button class="btn btn-ghost btn-sm" id="prov-open">打开来源</button>' : '') + '</div>' +
+    '<div class="mc-prov-r tight"><span class="mc-prov-msg" id="prov-msg"></span>' +
+      (item.annotated ? '<button class="btn btn-ghost btn-sm" id="prov-clear">清除标注</button>' : '') +
+      '<button class="btn btn-primary btn-sm" id="prov-save">保存标注</button></div>' +
+    '</div>';
+}
+
+async function _patchMemory(id, body) {
+  const res = await fetch('/api/memory/' + encodeURIComponent(String(id)), {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const d = await res.json().catch(() => null);
+  if (!res.ok || !d || !d.ok) throw new Error((d && d.detail) || ('HTTP ' + res.status));
+  return d;
+}
+
+function _bindProvBlock(panel, item) {
+  const save = panel.querySelector('#prov-save');
+  const msg = panel.querySelector('#prov-msg');
+  if (save) save.onclick = async () => {
+    const cat = panel.querySelector('#prov-cat').value;
+    const src = panel.querySelector('#prov-src').value;
+    const ref = panel.querySelector('#prov-ref').value.trim();
+    save.disabled = true;
+    if (msg) msg.textContent = '保存中…';
+    try {
+      const d = await _patchMemory(item.id, { category: cat, source_type: src, source_ref: ref });
+      const fresh = (d && d.memory) || null;
+      item.category = cat;
+      item.source_type = src || null;
+      item.source_ref = ref || null;
+      item.annotated = true;
+      if (fresh && fresh.annotated_at) item.annotated_at = fresh.annotated_at;
+      toast('标注已保存', 'ok');
+      renderRows();
+      renderOverview();
+      renderDetail();
+    } catch (e) {
+      if (msg) msg.textContent = '失败：' + (e.message || e);
+      toast('保存失败：' + (e.message || e), 'err');
+    }
+    save.disabled = false;
+  };
+
+  const clear = panel.querySelector('#prov-clear');
+  if (clear) clear.onclick = async () => {
+    clear.disabled = true;
+    try {
+      await _patchMemory(item.id, { category: '', source_type: '', source_ref: '', confidence: '' });
+      toast('已清除人工标注（回到自动抽取的分类）', 'ok');
+      await loadMemories();
+    } catch (e) {
+      toast('清除失败：' + (e.message || e), 'err');
+      clear.disabled = false;
+    }
+  };
+
+  const open = panel.querySelector('#prov-open');
+  if (open) open.onclick = () => {
+    const ref = (item.source_ref || '').trim();
+    if (!ref) return;
+    const nav = document.querySelector('.nav-item[data-page="chat"]');
+    if (nav) nav.click();
+    setTimeout(() => {
+      const fn = window.selectSession;
+      if (fn) Promise.resolve(fn(ref)).catch(() => toast('这条来源引用不是有效的对话 id', 'warn'));
+    }, 500);
+  };
 }
 
 async function deleteMemory(id) {

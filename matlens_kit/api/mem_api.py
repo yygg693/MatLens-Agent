@@ -13,7 +13,7 @@ import os
 import re
 import threading
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
@@ -226,6 +226,16 @@ def _normalize(item: Dict[str, Any]) -> Dict[str, Any]:
     # 「向量命中」「关键词命中」还是「两边都命中」。
     if isinstance(item.get("rrf_score"), (int, float)):
         out["rrf_score"] = item["rrf_score"]
+    # 人工标注覆盖 provider 里的 metadata：分类可纠正、来源可补
+    anno = _annotations().get(str(out["id"] or ""))
+    if isinstance(anno, dict) and any(
+        anno.get(k) for k in ("category", "source_type", "source_ref", "confidence")
+    ):
+        for key in ("category", "source_type", "source_ref", "confidence"):
+            if anno.get(key):
+                out[key] = anno[key]
+        out["annotated"] = True
+        out["annotated_at"] = anno.get("at")
     return out
 
 
@@ -255,7 +265,18 @@ class AddMemoryReq(BaseModel):
 
 
 class UpdateMemoryReq(BaseModel):
-    text: str
+    """改正文，或改标注。
+
+    只传 ``text`` 就是原来的行为（改正文）；只传标注字段则只写本地标注、
+    正文不动。空字符串表示清除该标注项。
+    """
+
+    text: Optional[str] = None
+    category: Optional[str] = None
+    source_type: Optional[str] = None
+    source_ref: Optional[str] = None
+    # 允许空字符串：表示"清掉置信度标注"（数值字段本身不接受 ''）
+    confidence: Optional[Union[float, str]] = None
 
 
 class MergeMemoryReq(BaseModel):
@@ -314,6 +335,79 @@ def _save_supersede(data: Dict[str, Any]) -> None:
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     os.replace(tmp, path)
+
+
+# ---------------------------------------------------------------------------
+# 记忆标注（来源 / 分类的人工纠正）
+#
+# mem0 的 update 只能改正文，改不了 metadata；但"这条记忆是从哪次对话来的"
+# 恰恰是用户最想纠正的东西。这里用一份本地旁挂账本（与 supersede 同一套
+# 思路）保存人工标注：不改 provider 的存储，只在读出来时覆盖对应字段。
+# 好处是可随时撤销、也不会把外部存储写坏；代价是换机器不会跟走。
+# ---------------------------------------------------------------------------
+_ANNO_FILE = "mem0_annotations.json"
+_ANNO_LOCK = threading.Lock()
+_ANNO_CACHE: Dict[str, Any] = {"mtime": None, "data": {}}
+
+
+def _anno_path() -> Path:
+    from matlens_constants import get_matlens_home
+
+    return Path(get_matlens_home()) / _ANNO_FILE
+
+
+def _annotations() -> Dict[str, Any]:
+    """读标注账本；按 mtime 缓存，列表逐行调用也只有一次磁盘读。"""
+    path = _anno_path()
+    try:
+        mtime = path.stat().st_mtime if path.exists() else None
+    except OSError:
+        mtime = None
+    if _ANNO_CACHE["mtime"] == mtime:
+        return _ANNO_CACHE["data"]
+    data: Dict[str, Any] = {}
+    if mtime is not None:
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                data = raw
+        except Exception:
+            data = {}
+    _ANNO_CACHE["mtime"] = mtime
+    _ANNO_CACHE["data"] = data
+    return data
+
+
+def _save_annotations(data: Dict[str, Any]) -> None:
+    path = _anno_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+    _ANNO_CACHE["mtime"] = None   # 下次读自动重载
+
+
+def _set_annotation(memory_id: str, fields: Dict[str, Any]) -> Dict[str, Any]:
+    """写入/清除一条记忆的标注；空字符串表示"清掉这一项"。"""
+    with _ANNO_LOCK:
+        ledger = dict(_annotations())
+        entry = dict(ledger.get(memory_id) or {})
+        entry.pop("at", None)
+        for k, v in fields.items():
+            if v == "" or v is None:
+                entry.pop(k, None)
+            else:
+                entry[k] = v
+        # 四项都清空后不留空壳——否则列表里会一直显示"已标注"
+        if any(k in entry for k in ("category", "source_type", "source_ref", "confidence")):
+            entry["at"] = _now_iso()
+            ledger[memory_id] = entry
+        else:
+            ledger.pop(memory_id, None)
+            entry = {}
+        _save_annotations(ledger)
+        return entry
+
 
 
 def _all_memories(provider: Any, page_size: int = 200) -> List[Dict[str, Any]]:
@@ -526,17 +620,43 @@ def get_memory(memory_id: str) -> Dict[str, Any]:
 
 
 def update_memory(memory_id: str, req: UpdateMemoryReq) -> Dict[str, Any]:
-    """按 ID 更新记忆文本。"""
+    """按 ID 更新记忆正文，和/或纠正它的来源与分类标注。"""
     text = (req.text or "").strip()
-    if not text:
-        raise HTTPException(status_code=400, detail="text 不能为空")
-    res = _call("mem0_update", {"memory_id": memory_id, "text": text})
-    return {"ok": True, **res}
+    fields = {}
+    for name in ("category", "source_type", "source_ref"):
+        value = getattr(req, name, None)
+        if value is not None:
+            fields[name] = value
+    if req.confidence is not None:
+        conf = req.confidence
+        if isinstance(conf, str) and not conf.strip():
+            fields["confidence"] = ""
+        else:
+            try:
+                fields["confidence"] = float(conf)
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=400, detail="confidence 必须是 0–1 的数字")
+    if not text and not fields:
+        raise HTTPException(status_code=400, detail="text 或标注字段至少要提供一个")
+
+    res: Dict[str, Any] = {}
+    if text:
+        res = _call("mem0_update", {"memory_id": memory_id, "text": text})
+    if fields:
+        _set_annotation(memory_id, fields)
+
+    # 回读一次，把覆盖后的完整记录交回前端（正文改了要看到新正文）
+    merged = get_memory(memory_id).get("memory")
+    return {"ok": True, "memory": merged, **res}
 
 
 def delete_memory(memory_id: str) -> Dict[str, Any]:
-    """按 ID 删除记忆。"""
+    """按 ID 删除记忆（连同它的人工标注一起清掉）。"""
     res = _call("mem0_delete", {"memory_id": memory_id})
+    with _ANNO_LOCK:
+        ledger = dict(_annotations())
+        if ledger.pop(memory_id, None) is not None:
+            _save_annotations(ledger)
     return {"ok": True, **res}
 
 
@@ -560,12 +680,14 @@ def memory_facet(include_superseded: bool = Query(False)) -> Dict[str, Any]:
     counts: Dict[str, int] = {}
     sources: Dict[str, int] = {}
     missing_source = 0
+    anno = _annotations()
     for row in visible:
         text = str(row.get("memory") or row.get("text") or "")
-        cat = _categorize(text)
+        a = anno.get(str(row.get("id") or "")) or {}
+        cat = a.get("category") or _categorize(text)
         counts[cat] = counts.get(cat, 0) + 1
         meta = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
-        src = meta.get("source_type")
+        src = a.get("source_type") or meta.get("source_type")
         if src:
             sources[str(src)] = sources.get(str(src), 0) + 1
         else:
