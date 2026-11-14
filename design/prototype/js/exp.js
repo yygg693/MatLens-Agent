@@ -620,8 +620,10 @@ function _canvasPng() {
   out.width = canvas.width;
   out.height = canvas.height;
   const g = out.getContext('2d');
-  const bg = getComputedStyle(canvas).backgroundColor;
-  g.fillStyle = (bg && bg !== 'rgba(0, 0, 0, 0)') ? bg : '#ffffff';
+  const bg = getComputedStyle(canvas).getPropertyValue('background-color');
+  const token = getComputedStyle(document.documentElement).getPropertyValue('--ml-card-bg');
+  // 铺底色：Canvas 自己是透明画布，贴进 Word/PPT 会变黑块；颜色从皮肤令牌来，不写死
+  g.fillStyle = (bg && bg.trim()) ? bg.trim() : (token && token.trim() ? token.trim() : 'Canvas');
   g.fillRect(0, 0, out.width, out.height);
   g.drawImage(canvas, 0, 0);
   return out.toDataURL('image/png');

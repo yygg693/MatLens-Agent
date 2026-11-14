@@ -56,7 +56,14 @@ export async function uploadFigure(pid, dataUrl, kind) {
   const maxNum = figs.reduce((a, f) => Math.max(a, _figNum(f.stem)), 0);
   const name = 'fig_' + (maxNum + 1) + '_' + (kind || 'viz') + '.png';
   const r = await jpost('/api/papers/' + pid + '/figures/upload', { name: name, data_url: dataUrl });
-  if (!r || !r.ok) throw new Error((r && r.detail) || '上传失败');
+  if (!r || !r.ok) {
+    const msg = (r && (r.detail || r.error)) || '上传失败';
+    // 老进程还没加载这条路由时给一句能照做的提示（P2-2b 刚上线时容易踩）
+    if (String(msg).indexOf('Method Not Allowed') >= 0 || String(msg).indexOf('404') >= 0) {
+      throw new Error('当前 MatLens 服务还没加载图件上传接口，重启服务后再试一次');
+    }
+    throw new Error(msg);
+  }
   return { name: name, url: r.url, file: r.file };
 }
 
