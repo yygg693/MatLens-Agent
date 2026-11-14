@@ -18,6 +18,7 @@ import { esc, $id, toast, jget, jpost, jdel, S, rovingKeys, trapFocus } from './
 import { confirmDialog, promptDialog } from './dialog.js';
 import { openMenu } from './menu.js';
 import { linkItem, unlinkItem } from './project.js';
+import { openDocPage } from './kb-doc.js';
 
 /* 文献行「⋯」菜单的线性图标（与会话列表同一套笔画语言） */
 const IC_BOOK = '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>';
@@ -280,16 +281,22 @@ function _renderDocs(d) {
 
   el.querySelectorAll('.doc-item').forEach(row => {
     const id = row.dataset.docid;
+    const doc = _docCache.find(x => String(x.id) === id);
+    const raw = doc ? String(doc.source || '') : '';
+    // 2026-11-14 P2-5：此前这一行只有键盘 Enter 能进精读，鼠标点上去没反应。
+    // 现在点行 = 进文献详情页（题录/分块/被引用处），精读仍可从详情页进。
+    row.onclick = () => { openDocPage(id, _docTitle(raw), raw); };
     row.onkeydown = (ev) => {
       if (ev.key !== 'Enter') return;
       ev.preventDefault();
-      openDocReader(id);
+      openDocPage(id, _docTitle(raw), raw);
     };
     row.querySelector('.doc-more').onclick = (ev) => {
       ev.stopPropagation();
       const doc = _docCache.find(x => String(x.id) === id);
       const nm = doc ? String(doc.source || '').split(/[\\/]/).pop() : id;
       openMenu(ev.currentTarget, [
+        { label: '文献详情', icon: IC_BOOK, onSelect: () => openDocPage(id, _docTitle(nm), nm) },
         { label: '精读全文', icon: IC_BOOK, onSelect: () => openDocReader(id) },
         {
           label: '复制文件名', icon: IC_COPY, onSelect: () => {

@@ -1372,6 +1372,54 @@ input,textarea,select{font-family:inherit;font-size:13px}
 .kb-item .k-name{font-weight:700;font-size:13.5px}
 .kb-item .k-meta{font-size:11px;color:var(--ml-text-faint);margin-top:4px;display:flex;gap:10px}
 .kb-main{background:var(--ml-card);border:1px solid var(--ml-card-border);border-radius:var(--radius-xl);overflow-y:auto;padding:18px;backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);-webkit-backdrop-filter:blur(var(--ml-glass-blur)) saturate(150%);box-shadow:inset 0 1px 0 var(--ml-inset)}
+
+/* ═══════ 文献详情页（2026-11-14 P2-5）═══════════════════════════
+   列表整块让位给它：.kb-grid 被 openDocPage() 收起，这页自己滚动，
+   所以左栏的知识库清单也跟着一起退出，返回按钮回到原样。 */
+.kb-doc{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:2px 2px 10px;
+  overflow-y:auto;outline:none}
+.kb-doc[hidden]{display:none}
+.kd-head{display:flex;align-items:flex-start;gap:12px;padding:2px 2px 10px;border-bottom:1px solid var(--ml-card-border);flex-wrap:wrap}
+.kd-hmain{flex:1;min-width:180px}
+.kd-title{font-size:17px;font-weight:750;line-height:1.35;color:var(--ml-text);word-break:break-word}
+.kd-sub{font-size:11.5px;color:var(--ml-text-dim);margin-top:4px;word-break:break-all}
+.kd-hacts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.kd-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:1180px){.kd-grid{grid-template-columns:minmax(0,1fr)}}
+.kd-left{display:flex;flex-direction:column;gap:12px;min-width:0}
+.kd-right{display:flex;flex-direction:column;gap:8px;min-width:0}
+.kd-sec{padding:12px 13px;border:1px solid var(--ml-card-border);border-radius:var(--radius-l);
+  background:var(--ml-card-deep);box-shadow:inset 0 1px 0 var(--ml-inset)}
+.kd-sec-h{display:flex;align-items:baseline;gap:8px;font-size:12.5px;font-weight:700;color:var(--ml-text);margin-bottom:9px;flex-wrap:wrap}
+.kd-sec-h span{font-size:11px;font-weight:400;color:var(--ml-text-dim)}
+.kd-sec-f{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.kd-hint{flex:1;min-width:80px;font-size:11px;color:var(--ml-text-dim)}
+.kd-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kd-fields label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--ml-text-dim);min-width:0}
+.kd-fields .input{padding:5px 8px;font-size:12px;min-width:0}
+.kd-abstract{width:100%;box-sizing:border-box;resize:vertical;min-height:96px;padding:8px 10px;
+  color:var(--ml-text);background:var(--ml-input-bg);border:1px solid var(--ml-card-border);
+  border-radius:var(--radius-m);font:12.5px/1.7 inherit;outline:none}
+.kd-abstract:focus{border-color:rgba(var(--ml-sky-rgb),.5)}
+.kd-chunk-filter{width:100%;box-sizing:border-box;padding:6px 9px;font-size:12px}
+.kd-chunks{display:flex;flex-direction:column;gap:7px;max-height:none}
+.kd-chunk{display:flex;gap:8px;padding:8px 10px;border:1px solid var(--ml-card-border);
+  border-radius:var(--radius-m);background:var(--ml-card-deep);cursor:copy}
+.kd-chunk:hover{border-color:rgba(var(--ml-sky-rgb),.35)}
+.kd-cn{flex:none;font:11px/1.6 var(--ml-mono,monospace);color:var(--ml-sky)}
+.kd-ct{flex:1;min-width:0;font-size:12px;line-height:1.72;color:var(--ml-text);white-space:pre-wrap;word-break:break-word}
+.kd-ct mark{background:rgba(var(--ml-sky-rgb),.22);color:inherit;border-radius:3px;padding:0 2px}
+.kd-cites{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.kd-cite-g{display:flex;flex-direction:column;gap:5px}
+.kd-cite-gh{font-size:11px;color:var(--ml-text-dim)}
+.kd-cite{display:flex;flex-direction:column;gap:2px;padding:7px 9px;border-radius:var(--radius-m);
+  border:1px solid var(--ml-card-border);background:var(--ml-card);cursor:pointer}
+.kd-cite:hover{border-color:rgba(var(--ml-sky-rgb),.4)}
+.kd-cite:focus-visible{outline:2px solid rgba(var(--ml-sky-rgb),.55);outline-offset:1px}
+.kd-cite-k{font-size:12px;font-weight:650;color:var(--ml-text)}
+.kd-cite-m{font-size:10.5px;color:var(--ml-text-dim)}
+.kd-cite-s{font-size:11px;line-height:1.6;color:var(--ml-text-dim);word-break:break-word}
+.kd-loading{padding:16px 4px;text-align:center;font-size:12px;color:var(--ml-text-dim)}
 .upload-zone{border:2px dashed var(--ml-card-border);border-radius:var(--radius-xl);padding:32px;text-align:center;color:var(--ml-text-faint);transition:all .3s;cursor:pointer;margin-bottom:18px}
 .upload-zone:hover{border-color:rgba(var(--ml-sky-rgb),.5);background:var(--ml-grad-soft);color:var(--ml-text)}
 .doc-item{display:flex;align-items:center;gap:10px;padding:7px 11px;border-radius:var(--radius-m);background:var(--ml-card-deep);margin-bottom:6px;font-size:12.5px;transition:transform .45s var(--ml-jelly),border-color .2s;border:1px solid transparent}
@@ -2839,6 +2887,56 @@ input,textarea,select{font-family:inherit;font-size:13px}
             <!-- 源健康面板（2026-10-29）：主动显示各源可用性。
                  此前只能「用的时候才知道」源挂了，用户搜不到东西却不知道为什么少。 -->
             <div class="kb-health" id="kb-health"></div>
+          </div>
+        </div>
+        <!-- 文献详情页（2026-11-14 P2-5）：列表里点一篇进来就是这页，
+             题录/摘要（可手填存本机）+ 分块检索 + 被引用处 + 加入课题/论文白名单。 -->
+        <div class="kb-doc" id="kb-doc-page" tabindex="-1" hidden>
+          <div class="kd-head">
+            <button class="btn btn-ghost btn-sm" id="kd-back" title="返回到文献列表">← 返回文献</button>
+            <div class="kd-hmain">
+              <div class="kd-title" id="kd-title">文献</div>
+              <div class="kd-sub" id="kd-sub"></div>
+            </div>
+            <div class="kd-hacts">
+              <button class="btn btn-ghost btn-sm" id="kd-add-proj" title="归入当前课题">加入课题</button>
+              <button class="btn btn-ghost btn-sm" id="kd-add-paper" title="写进某篇论文的检索步引用白名单">加入论文白名单</button>
+              <button class="btn btn-ghost btn-sm" id="kd-read" title="打开全文精读抽屉">精读全文</button>
+            </div>
+          </div>
+          <div class="kd-grid">
+            <div class="kd-left">
+              <section class="kd-sec">
+                <div class="kd-sec-h">题录<span>自动识别仅供参考，手改后存在本机</span></div>
+                <div class="kd-fields">
+                  <label>DOI<input class="input" id="kd-doi" placeholder="10.xxxx/xxxxx"></label>
+                  <label>期刊 / 来源<input class="input" id="kd-journal" placeholder="期刊 / 会议 / 数据集"></label>
+                  <label>年份<input class="input" id="kd-year" placeholder="2024"></label>
+                  <label>作者<input class="input" id="kd-authors" placeholder="Smith J.; 张 三"></label>
+                </div>
+              </section>
+              <section class="kd-sec">
+                <div class="kd-sec-h">摘要<span>抓不到就留空，可手填</span></div>
+                <textarea class="kd-abstract" id="kd-abstract" rows="7" placeholder="这篇文献的摘要…"></textarea>
+                <div class="kd-sec-f">
+                  <span class="kd-hint" id="kd-meta-msg"></span>
+                  <button class="btn btn-primary btn-sm" id="kd-meta-save">保存题录与摘要</button>
+                </div>
+              </section>
+              <section class="kd-sec">
+                <div class="kd-sec-h">被引用处<span>在会话与论文里出现的位置</span></div>
+                <div class="kd-sec-f">
+                  <span class="kd-hint" id="kd-cite-stat">尚未扫描</span>
+                  <button class="btn btn-ghost btn-sm" id="kd-cite-scan">扫描引用</button>
+                </div>
+                <div class="kd-cites" id="kd-cites"></div>
+              </section>
+            </div>
+            <div class="kd-right">
+              <div class="kd-sec-h">分块<span id="kd-chunk-stat"></span></div>
+              <input class="input kd-chunk-filter" id="kd-chunk-filter" placeholder="在分块里找关键词…">
+              <div class="kd-chunks" id="kd-chunks"></div>
+            </div>
           </div>
         </div>
         <!-- 文献精读抽屉 -->
