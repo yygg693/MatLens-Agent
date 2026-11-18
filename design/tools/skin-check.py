@@ -267,7 +267,8 @@ def registry_size():
     """画廊卡片数应以 themes.js 注册表为准（--only 只筛截图范围，不影响页面内容）。"""
     js = os.path.join(ROOT, "prototype", "js", "themes.js")
     txt = open(js, encoding="utf-8", newline=None).read()
-    return len(re.findall(r"\bid:\s*'", txt))
+    # 只数主题注册表里的条目（4 空格缩进的 id），避免把界面密度 compact/standard/comfortable 误算成皮肤
+    return len(re.findall(r"^\s{4}id:\s*'", txt, flags=re.M))
 
 
 def shot_skin(page, skin, bg, problems):

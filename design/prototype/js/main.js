@@ -54,6 +54,8 @@ import { initProject } from './project.js';
 import { initPalette } from './palette.js';
 // 2026-11-14：全局任务中心（P2-7）
 import { initTasks } from './tasks.js';
+// 2026-11-18：侧栏增强（上下文条 / 计数徽标 / 归档入口 / 折叠，P3）
+import { initSidebarPlus, renderCtx as renderSidebarCtx } from './sidebar-plus.js';
 
 /* ── 右侧辅助栏填充 ────────────────────────────────────── */
 function fillSidePanels() {
@@ -316,6 +318,7 @@ function exposeWindow() {
   initProject();         // 课题页 + 各页「当前课题」chip（2026-11-13 P2-1）
   initPalette();         // ⌘K 命令面板（2026-11-13 P2-3）
   initTasks();           // 全局任务中心：气泡 + 进行中/历史（2026-11-14 P2-7）
+  initSidebarPlus();     // 侧栏增强（P3）：上下文条/徽标/归档/折叠，先挂载，不等慢接口
   // 课题页里点一条资源 → 跳到它所在的页面
   document.addEventListener('ml:projectjump', (e) => {
     const d = (e && e.detail) || {};
@@ -354,6 +357,7 @@ function exposeWindow() {
     loadApprovalChip().catch(() => {}),
   ]);
   fillSidePanels();
+  renderSidebarCtx();    // 数据就绪后同步一次上下文条文案
   const cs = $id('chat-stream');
   if (cs && !cs.innerHTML.trim()) {
     cs.innerHTML = '<div id="chat-empty" style="color:var(--ml-text-faint);font-size:13px;padding:40px;text-align:center">新会话 · 向 MatLens 提问开始科研协作</div>';
