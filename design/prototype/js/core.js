@@ -30,7 +30,47 @@ export function toast(msg, type) {
   setTimeout(() => t.remove(), 6000);
 }
 
-/* ── 全局状态（跨模块共享，对象引用，变异可见） ─────────── */
+/* ── 可撤销 toast（P4-2）─────────────────────────────────
+ * 破坏性操作（删课题/删记忆）完成后，给一个 8 秒内可点的「撤销」。
+ * 撤销动作由调用方提供（本地恢复或调后端重建），这里只管呈现与计时。 */
+export function toastUndo(msg, onUndo, duration) {
+  const box = $id('toast');
+  if (!box) { console.warn('[toast]', msg); return; }
+  while (box.children.length >= TOAST_MAX) box.removeChild(box.firstElementChild);
+  const t = document.createElement('div');
+  t.className = 'toast-item ok has-action';
+  const span = document.createElement('span');
+  span.textContent = msg;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'toast-act';
+  btn.textContent = '撤销';
+  let done = false;
+  const timer = setTimeout(() => { if (!done) t.remove(); }, duration || 8000);
+  btn.onclick = async (e) => {
+    e.stopPropagation();
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    btn.disabled = true;
+    btn.textContent = '恢复中…';
+    try {
+      await onUndo();
+      t.remove();
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = '重试';
+      done = false;
+      toast('恢复失败：' + ((err && err.message) || err), 'err');
+    }
+  };
+  t.appendChild(span);
+  t.appendChild(btn);
+  t.onclick = (e) => { if (e.target !== btn) { done = true; clearTimeout(timer); t.remove(); } };
+  box.appendChild(t);
+}
+
+
 export const S = {
   session: null, kb: null, streaming: false, es: null,
   toolSeq: 0, toolNames: [], plan: null,

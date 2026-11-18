@@ -42,11 +42,17 @@ SKINS = [
     ("steel", "#10151c", "钢蓝 Steel", "冷轧钢 + 青灰 · 工业仪表盘"),
     ("bronze", "#0f0d08", "青铜 Bronze", "铜绿包浆 + 錾刻 · 老仪器金属"),
     ("oled", "#000000", "纯黑 OLED", "OLED 纯黑 · 只留白与灰"),
+    ("nord", "#2e3440", "极圈 Nord", "Nord 官方色板 · 极夜蓝灰低饱和"),
+    ("catppuccin", "#1e1e2e", "猫咖 Catppuccin", "Catppuccin Mocha · 奶油粉彩"),
+    ("tokyo", "#1a1b26", "东京夜 Tokyo", "Tokyo Night · 藏青 + 蓝紫霓虹"),
+    ("gruvbox", "#282828", "暖木 Gruvbox", "Gruvbox · 复古暖棕旧木面板"),
+    ("everforest", "#2d353b", "森林 Everforest", "Everforest · 暖绿自然哑光"),
     ("mist", "#f4f6fb", "晨雾 Mist", "浅色默认 · 冷雾白 + 天青"),
     ("parchment", "#f7f1e6", "羊皮纸 Parchment", "米黄纸感 + 衬线字 · 读论文不刺眼"),
     ("celadon", "#eef5f2", "青瓷 Celadon", "淡青釉面 · 实验室冷光"),
     ("bloom", "#fdf2f5", "樱粉 Bloom", "樱粉暖底 · 玫红与紫罗兰"),
     ("paper", "#f5f4f1", "素纸 Paper", "无彩浅纸 · 只有墨与灰"),
+    ("solarized", "#fdf6e3", "日光 Solarized", "Solarized Light · 米黄阅读色"),
 ]
 
 PAGES = [("project", "课题"), ("chat", "对话"), ("kb", "知识库"), ("tools", "工具中心"),

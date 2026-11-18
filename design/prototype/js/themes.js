@@ -80,6 +80,31 @@ export const SKINS = [
     swatch: ['#000000', '#fafafa', '#6b6b6b'],
   },
   {
+    id: 'nord', label: '极圈', mode: 'dark',
+    desc: 'Nord 官方色板 · 极夜蓝灰，低饱和',
+    swatch: ['#2e3440', '#88c0d0', '#81a1c1'],
+  },
+  {
+    id: 'catppuccin', label: '猫咖', mode: 'dark',
+    desc: 'Catppuccin Mocha · 奶油粉彩，柔圆角',
+    swatch: ['#1e1e2e', '#cba6f7', '#89b4fa'],
+  },
+  {
+    id: 'tokyo', label: '东京夜', mode: 'dark',
+    desc: 'Tokyo Night · 藏青夜色 + 蓝紫霓虹',
+    swatch: ['#1a1b26', '#7aa2f7', '#bb9af7'],
+  },
+  {
+    id: 'gruvbox', label: '暖木', mode: 'dark',
+    desc: 'Gruvbox · 复古暖棕，旧木仪器面板',
+    swatch: ['#282828', '#fabd2f', '#fe8019'],
+  },
+  {
+    id: 'everforest', label: '森林', mode: 'dark',
+    desc: 'Everforest · 暖绿自然，哑光低刺激',
+    swatch: ['#2d353b', '#a7c080', '#7fbbb3'],
+  },
+  {
     id: 'mist', label: '晨雾', mode: 'light',
     desc: '浅色默认 · 冷雾白 + 天青',
     swatch: ['#f4f6fb', '#0ea5e9', '#6366f1'],
@@ -103,6 +128,11 @@ export const SKINS = [
     id: 'paper', label: '素纸', mode: 'light',
     desc: '无彩浅纸 · 只有墨与灰',
     swatch: ['#f5f4f1', '#1c1917', '#78716c'],
+  },
+  {
+    id: 'solarized', label: '日光', mode: 'light',
+    desc: 'Solarized Light · 精确对比的米黄阅读色',
+    swatch: ['#fdf6e3', '#268bd2', '#2aa198'],
   },
 ];
 

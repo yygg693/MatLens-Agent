@@ -74,6 +74,15 @@ function _buildCtx() {
     if (!el) return;
     new MutationObserver(() => renderCtx()).observe(el, { childList: true, characterData: true, subtree: true });
   });
+  // 底部模型 chip：窄屏省略号时悬停读全名，点击进设置查看/切换（不做无确认直切）
+  const foot = $id('foot-model');
+  if (foot) {
+    foot.style.cursor = 'pointer';
+    foot.addEventListener('click', () => {
+      const b = $id('btn-settings');
+      if (b) b.click();
+    });
+  }
   document.addEventListener('ml:projectchange', renderCtx);
   _ctxBuilt = true;
 }
@@ -97,6 +106,8 @@ export function renderCtx() {
   if (mn) {
     mn.textContent = ($id('foot-model') && $id('foot-model').textContent) || '—';
     $id('ctx-model').title = '当前模型：' + mn.textContent + ' · 点击打开设置';
+    const foot = $id('foot-model');
+    if (foot) foot.title = '当前模型：' + mn.textContent + ' · 点击打开设置查看/切换';
   }
 }
 

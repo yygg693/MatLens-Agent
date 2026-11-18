@@ -93,6 +93,13 @@ function syncSkinGallery() {
 function renderSkinGallery() {
   const grid = $id('skin-grid');
   if (!grid) return;
+  // 套数按注册表动态算，不写死（2026-11-18 从 16 套扩到 22 套时发现的过期文案）
+  const countDesc = $id('skin-count-desc');
+  if (countDesc) {
+    const dark = SKINS.filter((s) => s.mode !== 'light').length;
+    const light = SKINS.length - dark;
+    countDesc.textContent = '配色与质感 · 深色 ' + dark + ' 套 / 浅色 ' + light + ' 套，点选即生效';
+  }
   if (!grid.getAttribute('data-built')) {
     grid.innerHTML = SKINS.map((s) => {
       const swatch = s.swatch.map((c) => '<i style="background:' + c + '"></i>').join('');

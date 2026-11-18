@@ -605,3 +605,43 @@ shadcn/ui 的 CSS 变量主题覆盖——只借鉴布局与交互，没有引�
 - 折叠柄最初 `right:-13px` 探出侧栏，被同级 `#main` 的层叠上下文盖住点不到；改为收在侧栏内 `right:0`。
 - `skin-check.py` 的注册表计数把界面密度的 `compact/standard/comfortable` 也算成皮肤（19≠16），
   已修正为只数主题注册表缩进层级的 `id`。
+
+---
+
+# P4 官方色板皮肤 + 删除可撤销（2026-11-18）
+
+### P4-1 新增 6 套皮肤（16 → 22）
+
+色值先在网上核对官方 palette，再映射到同一组 `--ml-*` 令牌，没有凭感觉调：
+
+| 皮肤 | id | 色板来源 | 材质倾向 |
+|---|---|---|---|
+| 极圈 | nord | Nord 官方（nord0/1/4/6/7/8/9/10/11/13/14） | 低饱和、冷静、小圆角 |
+| 猫咖 | catppuccin | Catppuccin Mocha（base/mantle/surface/text/mauve/blue/teal） | 奶油粉彩、大圆角、厚玻璃 |
+| 东京夜 | tokyo | Tokyo Night（#1a1b26/#24283b/#7aa2f7/#bb9af7） | 藏青 + 蓝紫霓虹 |
+| 暖木 | gruvbox | Gruvbox dark（dark0/1、fg、bright 系） | 复古暖棕、小圆角哑光 |
+| 森林 | everforest | Everforest dark medium（bg0/1/2、fg、green/aqua/blue） | 暖绿自然、低刺激 |
+| 日光 | solarized | Solarized Light（base3/base01/base00、blue/cyan/violet） | 米黄阅读色、精确对比 |
+
+配套：首屏内联脚本的浅色清单补 `solarized`；`skin-check.py` 的 SKINS 与注册表同步到 22。
+对比度全部用 WCAG 公式核算：首轮审计 44 条次级文字不达标，逐套选「刚好过 4.5 又最贴近原色板」的值
+（nord #93a1b8 / catppuccin #8b91a8 / tokyo #8a91b4 / gruvbox 官方 fg4 #a89984 /
+everforest 官方 grey2 #9da9a0 / solarized 三档文字整体加深）。
+
+### P4-2 删除可撤销（`toastUndo`）
+
+- `core.js` 新增 `toastUndo(msg, onUndo)`：8 秒倒计时、可点「撤销」、失败可重试，样式走令牌。
+- 课题删除：`deleteProject` 返回快照，`restoreProject` 按原位置插回，撤销即恢复。
+- 记忆删除：删除前留存原文，撤销时 `POST /api/memory` 重建并刷新列表。
+- 会话删除**没有做假撤销**：后端是物理删除、没有消息恢复通道，保持二次确认，文案不承诺可恢复。
+
+### P4-3 遗留细节
+
+- 侧栏底部模型 chip：省略号时悬停读全名，点击进设置查看/切换（不做无确认直切）。
+- 任务气泡此前已有进行中数字 + 脉冲 + title，可发现性无需再改。
+
+### 验证
+
+`p4_checks.py` 16 条全过：6 套新皮肤首屏 data-skin/data-mode/--ml-bg 正确（solarized 首屏即浅色）、
+画廊 22 张卡、课题删除→撤销→恢复、记忆删除→撤销→重建（测试记忆已清理）、无 JS 报错。
+22 套全量审计见 skin-check 结论。截图 `p4-skin-catppuccin.png` / `p4-skin-solarized.png` / `p4-gallery.png`。

@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════
  * MatLens 前端 · graph.js（记忆侧栏 / 知识图谱 / 记忆管理页）
  * ═══════════════════════════════════════════════════════════════ */
-import { esc, $id, toast, jget, jpost, jdel, rovingKeys } from './core.js';
+import { esc, $id, toast, toastUndo, jget, jpost, jdel, rovingKeys } from './core.js';
 import { confirmDialog, alertDialog } from './dialog.js';
 
 /* ── 右侧记忆侧栏 ─────────────────────────────────────── */
@@ -1826,15 +1826,26 @@ function _bindProvBlock(panel, item) {
 async function deleteMemory(id) {
   const ok = await confirmDialog({
     title: '删除这条记忆？',
-    message: '删除后不会再参与后续对话的召回，也无法恢复。',
+    message: '删除后不会再参与后续对话的召回。删除后 8 秒内可撤销。',
     okText: '删除',
     danger: true,
   });
   if (!ok) return;
+  // 撤销用：先把原文留下（P4-2），后端删除是物理删除，重建只能靠这份快照。
+  const snap = _memAll.concat(_memHits).filter((m) => String(m.id) === String(id))[0];
+  const content = snap ? String(snap.memory || snap.content || '') : '';
   try {
     await fetch('/api/memory/' + encodeURIComponent(id), { method: 'DELETE' });
     if (_memSelected === id) _memSelected = null;
     await loadMemories();
+    if (content) {
+      toastUndo('记忆已删除', async () => {
+        const r = await jpost('/api/memory', { content: content });
+        if (!r || r.ok === false) throw new Error((r && r.error) || '重建失败');
+        await loadMemories();
+        toast('记忆已恢复', 'ok');
+      });
+    }
   } catch (e) {
     await alertDialog({ title: '删除失败', message: (e && e.message) || String(e) });
   }

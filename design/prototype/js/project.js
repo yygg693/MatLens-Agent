@@ -17,7 +17,7 @@
  *   每项：{ id, title, at, kb? }   at = ms epoch
  *   当前课题 id 存 ml-project。
  * ═══════════════════════════════════════════════════════════════ */
-import { esc, $id, toast, rovingKeys } from './core.js';
+import { esc, $id, toast, toastUndo, rovingKeys } from './core.js';
 import { confirmDialog, promptDialog } from './dialog.js';
 import { openMenu } from './menu.js';
 
@@ -117,10 +117,25 @@ export function renameProject(id, name) {
 }
 
 export function deleteProject(id) {
-  const arr = _read().filter((p) => p.id !== id);
+  const before = _read();
+  const idx = before.findIndex((p) => p.id === id);
+  if (idx < 0) return null;
+  const removed = before[idx];
+  const arr = before.filter((p) => p.id !== id);
   if (currentProjectId() === id) {
     try { localStorage.setItem(CKEY, ''); } catch (e) { /* ignore */ }
   }
+  _commit(arr);
+  return { project: removed, index: idx };
+}
+
+/** 撤销删除：把课题按原位置插回去（P4-2）。 */
+export function restoreProject(snapshot) {
+  if (!snapshot || !snapshot.project) return;
+  const arr = _read();
+  if (arr.some((p) => p.id === snapshot.project.id)) return;
+  const at = Math.max(0, Math.min(snapshot.index, arr.length));
+  arr.splice(at, 0, snapshot.project);
   _commit(arr);
 }
 
@@ -337,7 +352,17 @@ function renderProjectPage() {
                   message: '只删除这条归属关系；会话、文献、论文、实验记录本身都留在原处，不会丢数据。',
                   okText: '删除课题', danger: true,
                 });
-                if (ok) { deleteProject(pid); toast('已删除课题'); renderProjectPage(); }
+                if (ok) {
+                  const removed = deleteProject(pid);
+                  renderProjectPage();
+                  if (removed) {
+                    toastUndo('已删除课题「' + nm + '」', () => {
+                      restoreProject(removed);
+                      renderProjectPage();
+                      toast('课题已恢复', 'ok');
+                    });
+                  } else toast('已删除课题');
+                }
               },
             },
           ], { label: '课题操作' });
