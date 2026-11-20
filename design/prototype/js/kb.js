@@ -205,7 +205,9 @@ export function switchKbTab(tab) {
 /** 存储信息：磁盘位置 / 索引后端 / 占用（此前后端有、前端从不展示）。 */
 function renderStoreInfo() {
   const box = $id('kb-storeinfo');
-  if (!box || !S.kb || _kbMode === 'cloud') return;
+  if (!box) return;
+  // 云端 / 数据集模式下左栏是「源目录」，本地库存储信息在这里没有意义
+  if (_kbMode === 'cloud' || _kbMode === 'dataset' || !S.kb) { box.style.display = 'none'; return; }
   if (!S.kb.dir) { box.style.display = 'none'; return; }
   const kb = Math.round((S.kb.size_bytes || 0) / 1024);
   // 美术精修：正文只给末级目录名，完整 Windows 路径放 title 悬停看。

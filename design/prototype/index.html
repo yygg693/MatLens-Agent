@@ -1456,6 +1456,9 @@ input,textarea,select{font-family:inherit;font-size:13px}
 /* 知识库 */
 .kb-grid{display:grid;grid-template-columns:280px 1fr;gap:16px;height:calc(100% - 62px)}
 .kb-list{overflow-y:auto;padding-right:4px}
+/* 左栏容器：清单占满剩余高度，存储信息卡片贴底（2026-11-20） */
+.kb-side-col{display:flex;flex-direction:column;gap:9px;min-height:0;overflow:hidden;padding-bottom:8px}
+.kb-side-col .kb-list{flex:1;min-height:0}
 .kb-item{padding:12px 14px;border-radius:var(--radius-l);cursor:pointer;margin-bottom:6px;background:var(--ml-card);border:1px solid var(--ml-card-border);transition:transform .45s var(--ml-jelly),border-color .2s;box-shadow:inset 0 1px 0 var(--ml-inset)}
 .kb-item:hover{border-color:rgba(var(--ml-sky-rgb),.35)}
 .kb-item:active{transform:scale(.985);transition:transform .1s var(--ml-press)}
@@ -3192,7 +3195,13 @@ body.rail-open .rail-close{display:flex}
         </div>
         <div class="kb-grid">
           <!-- 左栏：随模式切换（本地库清单 / 云端源目录） -->
-          <div class="kb-list" id="kb-list"></div>
+          <div class="kb-side-col">
+            <div class="kb-list" id="kb-list"></div>
+            <!-- 本地库存储信息：磁盘位置 / 索引后端 / 占用。
+                 原来挂在中栏末尾，28 篇文献之后（实测 top≈1904px），
+                 等于用户永远看不到；挪到左栏清单下方。 -->
+            <div class="kb-storeinfo" id="kb-storeinfo" style="display:none"></div>
+          </div>
           <div class="kb-main">
             <!-- 检索置顶（最高频动作）→ tab 切换结果/文献 → 上传区收成一行 -->
             <div class="kb-searchbar">
@@ -3314,11 +3323,6 @@ body.rail-open .rail-close{display:flex}
               <div class="kb-srcstat" id="kb-ds-srcstat"></div>
               <div id="kb-ds-results"></div>
             </div>
-
-            <!-- 本地库存储信息：磁盘位置 / 索引后端 / 占用。
-                 此前 stats().dir 已在后端但前端从未展示，用户无法回答
-                 「我的文献到底存哪了、占多大」。 -->
-            <div class="kb-storeinfo" id="kb-storeinfo" style="display:none;margin-top:12px"></div>
 
             <!-- 源健康面板（2026-10-29）：主动显示各源可用性。
                  此前只能「用的时候才知道」源挂了，用户搜不到东西却不知道为什么少。 -->

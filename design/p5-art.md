@@ -34,7 +34,7 @@
 | 3 | 空态隐藏 `.proj-hero`/`.proj-stats`/`.proj-tl` 空壳；空态卡片吃掉主区高度并居中 | `js/project.js` + `.proj-secs.is-empty` |
 | 4 | 课题左栏空态收成一句，删掉与主区重复的引导 | `js/project.js` |
 | 5 | 知识库正文只显示末级目录名，全路径进 `title` 悬停 | `js/kb.js` `renderStoreInfo` |
-| 6 | 数据到位即渲染「当前库存储」，不再依赖切 tab | `js/kb.js` `loadKb` |
+| 6 | 数据到位即渲染「当前库存储」；元素从 `.kb-main` 末尾搬进左栏容器 `.kb-side-col`，云端/数据集模式自动隐藏 | `index.html` + `js/kb.js` |
 | 7 | 模式胶囊选中态从渐变大填充降级为卡片底 + 1px 描边，把强调让给 CTA | `.kb-mode.active` |
 | 8 | 快捷卡 emoji 收进 30px 统一底板 | `.st-card .st-ic` |
 | 9 | 上传空框给 3.5% 天光底纹 + 提亮虚线，像「可放入」而不是渲染失败 | `.upload-zone-compact` |
@@ -47,16 +47,21 @@
   改为直接平铺 `.ml-sk-card`，由宿主 grid 接管列宽。
 - 空态只清 `innerHTML` 不够：`.proj-hero` / `.proj-stats` / `.proj-tl` 都自带
   `background` + `border`，必须同时 `display:none`，否则就是一条空壳卡片。
+- 「存储信息没显示」查下来不是没渲染，是**挂错了容器**：`#kb-storeinfo` 在
+  `.kb-main` 末尾、28 篇文献之后，实测 `top≈1904px`，永远在视口外。
+  `innerText` 断言是过的，截图里却看不见 —— 断言要连位置一起查（left/top）。
+  现在放进 `.kb-side-col`（清单 flex:1 + 卡片贴底），local 可见、cloud/dataset 隐藏。
 - 骨架屏颜色全部走 `--ml-card` / `--ml-card-deep`，不写 hex；`prefers-reduced-motion`
   下停 shimmer。
 
-## 四、验证（`p6_art.py`，13 项全过）
+## 四、验证（`p6_art.py`，15 项全过）
 
 - 标题：非透明裁切 / 正体 / `background-size` 34px 下线。
 - 空态：`#proj-head`、`#proj-stats`、`#proj-tl` 均 `display:none`；左栏只剩一句。
-- 知识库：正文无 `C:\`；末级目录名在、全路径在 `title`；上传区有底纹。
+- 知识库：正文无 `C:\`；末级目录名在、全路径在 `title`；上传区有底纹；
+  存储信息在左栏（`left<530`、`0<top<900`）可见，云模式隐藏。
 - 骨架屏：对 `/api/tools` 注入 900ms 延迟 → `#tool-grid` 内 ≥6 张 `.ml-sk-card`
-  且无「加载中…」；加载完被真实卡片替换。
+  且无「加载中…」；加载完被真实卡片替换（等 5s，route handler 的 sleep 会卡事件泵）。
 - 快捷卡：`.st-ic` 30×30 且有底色。
 - 浅色回归：paper / solarized 两套首屏标题色非透明，各页截图存 `p6-paper-*`、`p6-solarized-*`。
 - 全程无 JS 报错；34 个 ES module `node --check` 0 bad。
