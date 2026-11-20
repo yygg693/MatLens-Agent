@@ -173,6 +173,9 @@ BRAND_JS = r"""
     displayFaceLoaded: document.fonts.check('19px "MatLens Display"'),
     ptPadRight: pm ? parseFloat(pm.paddingRight) : null,
     ptMarginRight: pm ? parseFloat(pm.marginRight) : null,
+    ptClip: pm ? (pm.webkitBackgroundClip || pm.backgroundClip || '') : '',
+    ptStyle: pm ? pm.fontStyle : '',
+    ptColor: pm ? pm.color : '',
   };
 }
 """
@@ -424,9 +427,18 @@ def audit_skin(page, skin, problems, pages_dir):
         problems.append(f"{skin}: 字标字距 {brand.get('nameSpacing')} 不是负值（'matlens' 会读成 mat｜lens）")
     if brand.get("displayFaceLoaded"):
         problems.append(f"{skin}: MatLens Display 仍被加载使用（该字体只有 14 个字形）")
-    pr, mr = brand.get("ptPadRight"), brand.get("ptMarginRight")
-    if pr is None or not (0 < pr <= 8) or mr is None or not (-8 <= mr < 0):
-        problems.append(f"{skin}: 页面标题渐变字没有 padding/负 margin 裁切补偿（pad={pr} margin={mr}）")
+    # 2026-11-20 美术精修后，页面标题改为「正体纯色 + 34px 渐变短下线」，
+    # 只有仍是 background-clip:text 的渐变字才需要 padding/负 margin 补偿；
+    # 反过来，非渐变字绝不允许透明（那会把标题写没）。
+    if (brand.get("ptClip") or "") == "text":
+        pr, mr = brand.get("ptPadRight"), brand.get("ptMarginRight")
+        if pr is None or not (0 < pr <= 8) or mr is None or not (-8 <= mr < 0):
+            problems.append(f"{skin}: 页面标题渐变字没有 padding/负 margin 裁切补偿（pad={pr} margin={mr}）")
+        if brand.get("ptStyle") not in ("italic", "oblique"):
+            problems.append(f"{skin}: 渐变标题字号体不是斜体（ptStyle={brand.get('ptStyle')}）")
+    else:
+        if (brand.get("ptColor") or "").replace(" ", "").startswith("rgba(0,0,0,0"):
+            problems.append(f"{skin}: 页面标题为透明色但未启用渐变裁切（字会消失）")
 
     # 7) 自有对话框：卡片/遮罩/危险键必须是皮肤令牌解析值
     dlg = page.evaluate(DIALOG_JS)
