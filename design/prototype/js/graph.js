@@ -3,6 +3,7 @@
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, toastUndo, jget, jpost, jdel, rovingKeys } from './core.js';
 import { confirmDialog, alertDialog } from './dialog.js';
+import { skRows } from './skeleton.js';
 
 /* ── 右侧记忆侧栏 ─────────────────────────────────────── */
 /** 右栏记忆面板（2026-10-15 迁至 chat_right.js 重写版）。
@@ -1303,7 +1304,7 @@ async function fetchDupGroups(all, preFetched) {
 
 export async function loadMemories() {
   const list = document.getElementById('mem-list');
-  if (list) list.innerHTML = '<div style="color:var(--ml-text-faint);font-size:13px;padding:40px;text-align:center">加载中…</div>';
+  if (list) list.innerHTML = skRows(8);
   try {
     if (_memQuery) {
       const r = await fetch('/api/memory?q=' + encodeURIComponent(_memQuery) + '&limit=60');

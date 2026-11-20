@@ -3,6 +3,7 @@
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, renderMarkdown, jget, jpost, jput, jdel, S, TOOL_ICON, rovingKeys } from './core.js';
 import { confirmDialog, promptDialog } from './dialog.js';
+import { skRows } from './skeleton.js';
 import { openMenu } from './menu.js';
 import { unlinkItem } from './project.js';
 
@@ -74,8 +75,7 @@ export async function loadSessions() {
   const el = $id('session-list');
   if (!el) return;
   const grp = '<div class="s-group">会话</div>';
-  el.innerHTML = grp +
-    '<div style="padding:14px;color:var(--ml-text-faint);font-size:12px;text-align:center">加载中…</div>';
+  el.innerHTML = grp + skRows(5);
 
   let d;
   try {

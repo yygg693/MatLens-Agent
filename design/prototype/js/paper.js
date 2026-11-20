@@ -4,6 +4,7 @@
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, renderMarkdown, jget, jpost, psCard, S, trapFocus } from './core.js';
 import { confirmDialog } from './dialog.js';
+import { skRows } from './skeleton.js';
 import { linkItem, unlinkItem } from './project.js';
 // 2026-11-13（P2-2a）：每步留快照 + 版本差异对比
 import { snapshotAll, versionCount, openVersions, clearVersions } from './paper-vers.js';
@@ -124,7 +125,7 @@ export function renderPaperList() {
 export async function loadPapers() {
   const el = $id('paper-list');
   if (!el) return;
-  el.innerHTML = '<div class="paper-empty">加载中…</div>';
+  el.innerHTML = skRows(8);
   const d = await jget('/api/papers');
   if (!d || !d.papers) {
     el.innerHTML = '<div class="paper-empty" style="color:var(--ml-danger)">课题列表加载失败</div>'

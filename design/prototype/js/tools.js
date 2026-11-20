@@ -11,6 +11,7 @@
  * 4. 分类标签由后端动态下发（29 个），不再写死。
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, jget, psCard, toolCatColor } from './core.js';
+import { skCards, skLines } from './skeleton.js';
 import { setToolData } from './chat.js';
 import { promptDialog } from './dialog.js';
 import { linkItem, currentProject } from './project.js';
@@ -581,7 +582,7 @@ export function openToolByName(name) {
 
 export async function loadTools() {
   const grid = $id('tool-grid');
-  if (grid) grid.innerHTML = '<div style="color:var(--ml-text-faint);font-size:13px;padding:40px;text-align:center">加载中…</div>';
+  if (grid) grid.innerHTML = skCards(12);
 
   let d = null;
   try {
@@ -699,7 +700,7 @@ export async function openToolCatalog() {
   const body = $id('tc-body');
   if (!body) { toast('工具目录内容区缺失', 'err'); return; }
   mask.classList.add('show');
-  body.innerHTML = '<div style="padding:30px;text-align:center;color:var(--ml-text-faint)">加载中…</div>';
+  body.innerHTML = skLines(6);
   try {
     const [d, s] = await Promise.all([
       fetch('/api/tools').then(r => r.json()),

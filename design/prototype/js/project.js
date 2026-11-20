@@ -310,7 +310,9 @@ function renderProjectPage() {
   const arr = _read();
   if (cnt) cnt.textContent = arr.length ? (arr.length + ' 个') : '0';
   if (!arr.length) {
-    list.innerHTML = '<div class="proj-list-empty">还没有课题<br><span>点右上「新建课题」开始</span></div>';
+    // 只留一句：主区空态已经把「点左上课题 / 用右上新建」说完了，
+    // 两处并排重复同一句引导，只会让人以为漏看了什么。
+    list.innerHTML = '<div class="proj-list-empty">还没有课题</div>';
   } else {
     const cur = currentProjectId();
     list.innerHTML = arr.map((p) => {
@@ -381,18 +383,24 @@ function renderProjectPage() {
   const tl = $id('proj-tl');
   const proj = currentProject();
   if (!proj) {
-    if (head) head.innerHTML = '';
-    if (stats) stats.innerHTML = '';
+    // 空态不能只清空 innerHTML：.proj-hero / .proj-stats 自带背景与边框，
+    // 留一个空壳会在页顶横出一条「内部空白的框」，看起来像坏掉的输入框。
+    if (head) { head.innerHTML = ''; head.style.display = 'none'; }
+    if (stats) { stats.innerHTML = ''; stats.style.display = 'none'; }
     if (secs) secs.innerHTML = '<div class="proj-empty"><div class="pe-t">还没有当前课题</div>' +
       '<div class="pe-h">新建一个课题，之后在知识库上传文献、在论文工坊建任务、在实验页保存记录、开新对话，都会自动记进这条线。</div>' +
       '<button type="button" class="btn btn-primary btn-sm" id="proj-empty-new">新建课题</button></div>';
-    if (tl) tl.innerHTML = '';
+    if (tl) { tl.innerHTML = ''; tl.style.display = 'none'; }
+    // 空态空壳会让主区只剩一张小卡片吊在顶部、下面一条空时间线框；
+    // 让空态卡片吃掉整个主区高度并居中，视觉重心才落得住。
+    if (secs) secs.classList.add('is-empty');
     const nb = $id('proj-empty-new');
     if (nb) nb.onclick = () => _newProjectFlow();
     return;
   }
   const c = projectCounts(proj);
   if (head) {
+    head.style.display = '';
     head.innerHTML = '<div class="pj-name">' + esc(proj.name) + '</div>' +
       '<div class="pj-desc">' + (proj.desc ? esc(proj.desc) : '<span class="muted">还没有写课题说明</span>') + '</div>' +
       '<div class="pj-acts"><span class="pj-created">建于 ' + esc(_fmt(proj.created)) + '</span>' +
@@ -413,9 +421,11 @@ function renderProjectPage() {
     };
   }
   if (stats) {
+    stats.style.display = '';
     stats.innerHTML = ['session', 'doc', 'paper', 'run', 'tool'].map((k) => _renderStat(k, c[k])).join('');
   }
   if (secs) {
+    secs.classList.remove('is-empty');
     secs.innerHTML = KINDS.map((K) => {
       const list2 = ((proj.links && proj.links[K.k]) || []).slice().sort((a, b) => (b.at || 0) - (a.at || 0));
       const rows = list2.length
@@ -436,6 +446,7 @@ function renderProjectPage() {
     });
   }
   if (tl) {
+    tl.style.display = '';
     const all = [];
     KINDS.forEach((K) => {
       ((proj.links && proj.links[K.k]) || []).forEach((it) => all.push({ kind: K.k, label: K.label, it: it }));

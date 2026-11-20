@@ -16,6 +16,7 @@
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, jget, jpost, jdel, S, rovingKeys, trapFocus } from './core.js';
 import { confirmDialog, promptDialog } from './dialog.js';
+import { skRows } from './skeleton.js';
 import { openMenu } from './menu.js';
 import { linkItem, unlinkItem } from './project.js';
 import { openDocPage } from './kb-doc.js';
@@ -94,7 +95,7 @@ export async function loadKb() {
   const isRemote = (_kbMode === 'cloud' || _kbMode === 'dataset');
 
   if (!isRemote) {
-    el.innerHTML = '<div style="padding:14px;color:var(--ml-text-faint);font-size:12px;text-align:center">加载中…</div>';
+    el.innerHTML = skRows(4);
   }
   let d = null;
   try { d = await jget('/api/kb'); } catch (e) { /* 静默 */ }
@@ -111,6 +112,9 @@ export async function loadKb() {
   if (d.kbs.length) {
     S.kb = (d.kbs.find(k => k.active) || d.kbs[0]);
   }
+  // 数据到了就把左栏「当前库存储」补上：原来只有切 tab 时才渲染，
+  // 直接进页面会一直是 display:none，左栏卡片下方空一大片。
+  if (!isRemote) renderStoreInfo();
   if (isRemote) {
     if (_kbMode === 'dataset') {
       // 数据集模式的左栏要显示**数据集源**目录 —— 沿用云端模式的学术 API
@@ -204,8 +208,12 @@ function renderStoreInfo() {
   if (!box || !S.kb || _kbMode === 'cloud') return;
   if (!S.kb.dir) { box.style.display = 'none'; return; }
   const kb = Math.round((S.kb.size_bytes || 0) / 1024);
+  // 美术精修：正文只给末级目录名，完整 Windows 路径放 title 悬停看。
+  // 原来把 C:\Users\...\.matlens\knowledge\demo-kb 整串写进正文，
+  // 在窄栏里折成两行，像调试信息漏出来了。
+  const leaf = String(S.kb.dir).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || S.kb.dir;
   box.innerHTML = '<b>当前库存储</b><br>' +
-    '位置：<code>' + esc(S.kb.dir) + '</code><br>' +
+    '目录：<code title="' + esc(S.kb.dir) + '">' + esc(leaf) + '</code><br>' +
     '向量后端：' + esc(S.kb.vector_backend || '未知') +
     ' · 占用：' + (kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB') +
     ' · 文献 ' + (S.kb.docs || 0) + ' 篇 / 分块 ' + (S.kb.chunks || 0);
