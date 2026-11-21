@@ -73,8 +73,8 @@ function fillSidePanels() {
           '<div class="ps-stat"><span>激活库</span><b style="font-size:11px">' + esc((d && d.active) || '—') + '</b></div>') +
         psCard('快捷操作', 'M12 5v14M5 12h14',
           '<div class="ps-quick">' +
-            '<button id="sp-go-chat">💬 去对话</button>' +
-            '<button id="sp-new-kb">📚 新建知识库</button>' +
+            '<button id="sp-go-chat">去对话</button>' +
+            '<button id="sp-new-kb">新建知识库</button>' +
           '</div>');
       const gc = document.getElementById('sp-go-chat');
       if (gc) gc.onclick = () => newSession();

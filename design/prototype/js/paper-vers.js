@@ -14,6 +14,7 @@
  * 也避免为它改一次 schema（真要长期存档，后续再落库）。
  * ═══════════════════════════════════════════════════════════════ */
 import { esc } from './core.js';
+import { ic } from './icons.js';
 
 const STORE_KEY = 'ml-paper-vers';
 const MAX_VERS = 12;
@@ -147,7 +148,7 @@ export function openVersions(opt) {
     '<div class="pvm-panel">' +
       '<div class="pvm-head"><b>版本记录 · ' + esc(opt.stageLabel) + '</b>' +
         '<span class="pvm-count">' + arr.length + ' 个版本（当前内容另算）</span>' +
-        '<button type="button" class="pvm-x" data-ver-close aria-label="关闭">✕</button></div>' +
+        '<button type="button" class="pvm-x" data-ver-close aria-label="关闭">' + ic('x') + '</button></div>' +
       '<div class="pvm-body">' +
         '<div class="pvm-list" role="listbox" aria-label="历史版本">' +
           (arr.length ? arr.map((v, i) => '<div class="pvm-item" data-vi="' + i + '" role="option" tabindex="0">' +

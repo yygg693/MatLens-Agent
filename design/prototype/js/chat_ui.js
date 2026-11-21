@@ -15,6 +15,7 @@
  *   5. 工具结果区限高（A7）+ 输入框字数提示（A8）
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, S } from './core.js';
+import { ic } from './icons.js';
 
 /* ══════════════════════════════════════════════════════════
  * 1. 右侧栏折叠（A2）
@@ -52,19 +53,20 @@ export function initSideCollapse() {
 /* ══════════════════════════════════════════════════════════
  * 2. 空会话引导卡（A4）
  * ══════════════════════════════════════════════════════════ */
-/* 示例问题按 MatLens 定位（材料化学科研）挑选，覆盖四类典型用法 */
+/* 示例问题按 MatLens 定位（材料化学科研）挑选，覆盖四类典型用法。
+   2026-11-20：图标从 emoji 换成 icons.js 的线性图标，随皮肤 currentColor 走。 */
 const STARTERS = [
-  { ic: '⚗️', title: '算个材料参数', q: '帮我算一下 LiCoO₂ 的摩尔质量和理论比容量' },
-  { ic: '📊', title: '分析我的 XRD 数据', q: '我有一份 XRD 数据，帮我做背景扣除和峰识别' },
-  { ic: '🧪', title: '规划实验方案', q: '为 NCM811  cathode 设计一个水热合成方案' },
-  { ic: '📚', title: '查文献找依据', q: '在知识库里找钙钛矿稳定性的相关文献并总结' },
+  { ic: ic('calculator'), title: '算个材料参数', q: '帮我算一下 LiCoO₂ 的摩尔质量和理论比容量' },
+  { ic: ic('chart'), title: '分析我的 XRD 数据', q: '我有一份 XRD 数据，帮我做背景扣除和峰识别' },
+  { ic: ic('flask'), title: '规划实验方案', q: '为 NCM811  cathode 设计一个水热合成方案' },
+  { ic: ic('book'), title: '查文献找依据', q: '在知识库里找钙钛矿稳定性的相关文献并总结' },
 ];
 
 const CAPS = [
-  { ic: '🧪', name: '材料计算', page: 'tools' },
-  { ic: '📉', name: '数据处理', page: 'experiment' },
-  { ic: '📄', name: '论文工坊', page: 'paper' },
-  { ic: '🧠', name: '长期记忆', page: 'memory' },
+  { ic: ic('flask'), name: '材料计算', page: 'tools' },
+  { ic: ic('trend'), name: '数据处理', page: 'experiment' },
+  { ic: ic('file'), name: '论文工坊', page: 'paper' },
+  { ic: ic('brain'), name: '长期记忆', page: 'memory' },
 ];
 
 export function renderEmptyState() {
@@ -133,10 +135,10 @@ function _sendNow(text) {
  * ══════════════════════════════════════════════════════════ */
 /* 把纯文字状态升级为「图标 + 呼吸动画 + 颜色」三重编码 */
 const STATUS_META = {
-  '正在理解问题': { ic: '◎', cls: 'st-think' },
-  '思考中': { ic: '✳', cls: 'st-think' },
-  '正在生成回答': { ic: '✎', cls: 'st-write' },
-  '工具完成，继续分析': { ic: '↻', cls: 'st-write' },
+  '正在理解问题': { ic: ic('target'), cls: 'st-think' },
+  '思考中': { ic: ic('spark'), cls: 'st-think' },
+  '正在生成回答': { ic: ic('pen'), cls: 'st-write' },
+  '工具完成，继续分析': { ic: ic('refresh'), cls: 'st-write' },
   '就绪': { ic: '●', cls: 'st-idle' },
   '出错了': { ic: '!', cls: 'st-err' },
 };

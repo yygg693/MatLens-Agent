@@ -9,6 +9,7 @@
  * 纯前端计算：正文与 refs 都已在 paper 对象里，不发网络请求。
  */
 import { esc, $id, toast, trapFocus } from './core.js';
+import { ic } from './icons.js';
 
 /* ── 解析 ─────────────────────────────────────────────── */
 // 支持 [1] [1,3] [1-3] [1，3] 与全角括号；不碰 [图 1]/[Table 1] 这类非纯数字
@@ -269,7 +270,7 @@ export function openCitePanel(paper) {
     '<div class="ca-head">' +
       '<div><div class="ca-title">引用审计</div>' +
       '<div class="ca-sub">' + esc(paper.title || '未命名') + ' · 白名单 ' + rep.totalRefs + ' 条 · 正文 ' + (text ? text.length + ' 字' : '写作步还没有内容') + '</div></div>' +
-      '<button type="button" class="ca-x" id="cp-close" aria-label="关闭">✕</button>' +
+      '<button type="button" class="ca-x" id="cp-close" aria-label="关闭">' + ic('x') + '</button>' +
     '</div>' +
     '<div class="ca-stats">' +
       '<div class="ca-stat"><b>' + rep.totalMarks + '</b><span>正文引用标记</span></div>' +

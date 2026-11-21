@@ -12,6 +12,7 @@
  * 避免 chat.js ↔ chat_sse.js 循环依赖。
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, jpost, renderMarkdown, S, friendlyToolArgs } from './core.js';
+import { ic } from './icons.js';
 import { loadSessions } from './sessions.js';
 import { loadMemory } from './graph.js';
 import { setChatStatus, decorateError } from './chat_ui.js';
@@ -98,7 +99,7 @@ export function startStream(v) {
   if (oldAns) oldAns.remove();
   $id('chat-stream').insertAdjacentHTML('beforeend',
     '<div class="msg agent" id="msg-ans"><div class="avatar">ML</div><div class="msg-body"><div class="run-flow" id="run-flow">' +
-    '<div class="think-block collapsed thinking" id="initial-think"><div class="think-head"><span class="th-ic th-ic-spin">💭</span><span class="th-label">思考中…</span><span class="th-arrow">▸</span></div><div class="think-body"></div></div>' +
+    '<div class="think-block collapsed thinking" id="initial-think"><div class="think-head"><span class="th-ic th-ic-spin">' + ic('spark') + '</span><span class="th-label">思考中…</span><span class="th-arrow">▸</span></div><div class="think-body"></div></div>' +
     '</div></div></div>');
   S._initialThink = document.getElementById('initial-think');
   const url = '/api/chat/stream?message=' + encodeURIComponent(v) + '&session_id=' + encodeURIComponent(S.session.id);
@@ -146,7 +147,7 @@ function onChatEvent(d) {
       block.className = 'recall-block';
       block.dataset.cnt = String(n);
       const lbl = n > 0 ? ('从记忆想起 ' + n + ' 条相关内容') : '正在调用持久记忆';
-      block.innerHTML = '<div class="think-head"><span class="th-ic">🧠</span>' +
+      block.innerHTML = '<div class="think-head"><span class="th-ic">' + ic('brain') + '</span>' +
         '<span class="th-label">' + lbl + '</span><span class="th-arrow">▸</span></div>' +
         '<div class="th-detail">' + esc(raw) + '</div>';
       block.querySelector('.think-head').onclick = () => {
@@ -194,7 +195,7 @@ function onChatEvent(d) {
       if (!S.curThink || !document.body.contains(S.curThink)) {
         S.curThink = document.createElement('div');
         S.curThink.className = 'think-block collapsed thinking';
-        S.curThink.innerHTML = '<div class="think-head"><span class="th-ic th-ic-spin">💭</span><span class="th-label">思考中…</span><span class="th-arrow">▸</span></div><div class="think-body"></div>';
+        S.curThink.innerHTML = '<div class="think-head"><span class="th-ic th-ic-spin">' + ic('spark') + '</span><span class="th-label">思考中…</span><span class="th-arrow">▸</span></div><div class="think-body"></div>';
         S.curThink.querySelector('.think-head').onclick = () => {
           S.curThink.classList.toggle('collapsed');
           const ar = S.curThink.querySelector('.th-arrow');
@@ -260,7 +261,7 @@ function onChatEvent(d) {
         if (flow) {
           const mb = document.createElement('div');
           mb.className = 'recall-block';
-          mb.innerHTML = '<div class="think-head"><span class="th-ic">🧠</span>' +
+          mb.innerHTML = '<div class="think-head"><span class="th-ic">' + ic('brain') + '</span>' +
             '<span class="th-label">本轮内容已进入长期记忆沉淀</span><span class="th-arrow">▸</span></div>' +
             '<div class="th-detail">对话结束后，Mem0 会自动提取值得记住的信息（研究方向、偏好、结论）存入长期记忆，后续对话中会主动回忆并自然引用——这是 Hermes 的自我成长机制。可在右侧「记忆」标签查看沉淀结果。</div>';
           mb.querySelector('.think-head').onclick = () => {
@@ -293,7 +294,8 @@ function onChatEvent(d) {
       if (flow2) {
         const eb = document.createElement('div');
         eb.className = 'rf-text rf-error';
-        eb.innerHTML = '<div style="font-weight:600;margin-bottom:4px">⚠ ' + esc(friendly) + '</div>' +
+        eb.innerHTML = '<div style="font-weight:600;margin-bottom:4px;display:flex;gap:6px;align-items:center">'
+          + '<span style="color:var(--ml-danger);flex:none">' + ic('alert') + '</span><span>' + esc(friendly) + '</span></div>' +
           (friendly !== rawErr ? '<div style="font-size:11px;color:var(--ml-text-faint);margin-top:4px">原始错误：' + esc(rawErr.slice(0, 200)) + '</div>' : '');
         flow2.appendChild(eb);
         // A6：挂上「重试 / 换模型」动作，否则用户只能重新打字

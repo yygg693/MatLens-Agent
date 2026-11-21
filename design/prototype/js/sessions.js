@@ -3,6 +3,7 @@
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, renderMarkdown, jget, jpost, jput, jdel, S, TOOL_ICON, rovingKeys } from './core.js';
 import { confirmDialog, promptDialog } from './dialog.js';
+import { ic } from './icons.js';
 import { skRows } from './skeleton.js';
 import { openMenu } from './menu.js';
 import { unlinkItem } from './project.js';
@@ -214,7 +215,7 @@ function _histTextBlock(flow, text, reasoning) {
   if (reasoning) {
     const tb = document.createElement('div');
     tb.className = 'think-block collapsed';
-    tb.innerHTML = '<div class="think-head"><span class="th-ic">💭</span><span class="th-label">思考过程</span><span class="th-arrow">▸</span></div><div class="think-body"></div>';
+    tb.innerHTML = '<div class="think-head"><span class="th-ic">' + ic('spark') + '</span><span class="th-label">思考过程</span><span class="th-arrow">▸</span></div><div class="think-body"></div>';
     tb.querySelector('.think-body').innerHTML = renderMarkdown(reasoning);
     tb.querySelector('.think-head').onclick = () => {
       tb.classList.toggle('collapsed');
@@ -233,7 +234,7 @@ function _histTextBlock(flow, text, reasoning) {
 function _histToolCard(flow, name, result) {
   const step = document.createElement('div');
   step.className = 'run-step ok';
-  step.innerHTML = '<span class="rs-icon">' + (TOOL_ICON[name] || '⚙') + '</span>' +
+  step.innerHTML = '<span class="rs-icon">' + (TOOL_ICON[name] || ic('settings')) + '</span>' +
     '<span class="rs-name">' + esc(name) + '</span>' +
     '<span class="rs-status">✓ 完成</span>' +
     '<span class="rs-arrow">▸</span>';

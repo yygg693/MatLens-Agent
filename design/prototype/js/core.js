@@ -14,6 +14,15 @@ export function esc(s) {
 
 export function $id(id) { return document.getElementById(id); }
 
+/* ── 剥掉文本里的 emoji ─────────────────────────────────
+ * 用于渲染外部数据（工具描述、技能说明）：这些字符串可能夹带彩色 emoji，
+ * 在卡片里和线性图标混排会立刻显得像自动生成。只清理 UI 展示层，
+ * 原始数据不动（详情抽屉里仍可看到原文）。 */
+const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu;
+export function stripEmoji(s) {
+  return String(s == null ? '' : s).replace(EMOJI_RE, '').replace(/[ \t]{2,}/g, ' ').trim();
+}
+
 /* ── toast 通知 ───────────────────────────────────────── */
 /** 同时最多留 3 条：装模板/收藏/发送连着点时会瞬间冒出五六条，
  *  右上角整块遮住侧栏（P2-6 实机发现的）。更早的自动让位。 */
@@ -79,28 +88,36 @@ export const S = {
 };
 
 /* ── 工具图标表 ───────────────────────────────────────── */
-export const TOOL_ICON = {
-  web_search: '🔍', web_search_merged: '🔍', browser_exec: '🌐', browser_navigate: '🌐',
-  read_file: '📄', write_file: '✍️', patch: '🛠', terminal: '⌨️', execute_code: '🧮',
-  web_fetch: '🔗', web_extract: '🔗', kb_search: '📚', pdf_extract: '📄', image_gen: '🎨',
-  todo: '✅', memory: '🧠', delegate_task: '🤝', cronjob: '⏰', clarify: '❓',
-  molar_mass: '⚖️', xrd_dspacing: '🔬', xrd_preprocess: '📊', tauc_bandgap: '🌈',
-  thermo_gibbs: '🔥', solution_prep: '🧪', experiment_protocol: '📋', experiment_plot: '📈',
-  chemical_safety: '⚠️', energy_convert: '🔄', lever_rule: '⚖️', citation_format: '📝',
-  lab_notebook_template: '📓', data_normalize: '📏', matlens_kb: '📚', rag_search: '🔎',
-  mem0_search: '🧠', mem0_add: '🧠', mem0_update: '✏️', mem0_delete: '🗑️',
-};
+/* 2026-11-20：原来是一张 40 项 emoji 表（放大镜 / 文件 / 大脑…），彩色字形不随皮肤走，
+   与侧栏 24×24 stroke 图标不是一套材质。现统一到 js/icons.js 的线性图标，
+   名字与导出保持不变，调用方无需改动。 */
+export { TOOL_ICON, toolIcon, ic } from './icons.js';
 
 export function toolCatColor(cat) {
   // 2026-11-12：分类色接皮肤令牌（原先 5 个 hex 写死，16 套皮肤下工具卡图标永远同一套蓝绿紫）
+  // 2026-11-20：早先只映射了 5 个分类，其余 100+ 张卡全部落到 --ml-text-faint 的灰，
+  //   一整页灰图标 + 汉字方块就是"模板感"最重的地方。现在 30 个分类都有归属，
+  //   色相按语义分组（计算=天蓝 / 实验=青绿 / 数据=靛 / 写作=琥珀 / 生成=粉），
+  //   同一色相里靠图标形状区分，不靠颜色堆叠。
+  const sky = _cssVar('--ml-sky', '#38bdf8');
+  const teal = _cssVar('--ml-teal', '#34d399');
+  const indigo = _cssVar('--ml-indigo', '#a5b4fc');
+  const warn = _cssVar('--ml-warn', '#fbbf24');
+  const cyan = _cssVar('--ml-cyan', '#f472b6');
+  const ok = _cssVar('--ml-ok', '#4ade80');
+  const dim = _cssVar('--ml-text-dim', '#94a3b8');
   const map = {
-    '材料计算': _cssVar('--ml-sky', '#38bdf8'),
-    '实验辅助': _cssVar('--ml-teal', '#34d399'),
-    '数据处理': _cssVar('--ml-indigo', '#a5b4fc'),
-    '写作': _cssVar('--ml-warn', '#fbbf24'),
-    '知识库': _cssVar('--ml-cyan', '#f472b6'),
+    '材料计算': sky, '材料工具': sky, '文件读取': sky, '文件检索': sky,
+    'Web 检索': sky, '浏览器': sky,
+    '实验辅助': teal, '智能家居': teal, '进程管理': teal, '子任务委派': teal, '计算机控制': teal,
+    '数据处理': indigo, '看板协作': indigo, '技能管理': indigo, '文件写入': indigo,
+    '文件编辑': indigo, '代码执行': indigo, '记忆': indigo,
+    '写作': warn, '澄清提问': warn, '定时任务': warn,
+    '知识库': cyan, '视频生成': cyan, '语音合成': cyan, '视觉理解': cyan, '图像生成': cyan,
+    '终端': ok, '任务管理': ok,
+    '会话检索': dim, '其他能力': dim,
   };
-  return map[cat] || _cssVar('--ml-text-faint', '#94a3b8');
+  return map[cat] || dim;
 }
 
 /* 右侧辅助栏卡片壳 */
@@ -165,20 +182,20 @@ export function friendlyToolArgs(name, args) {
       case 'memory': {
         const act = a.action || a.operation || (a.operations ? 'batch' : '?');
         const targetTag = a.target === 'user' ? '（用户画像）' : '';
-        if (act === 'add') return '🧠 记住：' + String(a.content || a.memory || a.text || '').slice(0, 36) + targetTag;
-        if (act === 'replace') return '🧠 更新记忆：' + String(a.old_text || '').slice(0, 18) + ' → ' + String(a.content || a.new_text || '').slice(0, 18);
-        if (act === 'remove') return '🧠 删除记忆：' + String(a.old_text || a.memory_id || '').slice(0, 18);
-        if (act === 'batch') return '🧠 记忆批量更新（' + (Array.isArray(a.operations) ? a.operations.length : '?') + ' 项）';
+        if (act === 'add') return '记住：' + String(a.content || a.memory || a.text || '').slice(0, 36) + targetTag;
+        if (act === 'replace') return '更新记忆：' + String(a.old_text || '').slice(0, 18) + ' → ' + String(a.content || a.new_text || '').slice(0, 18);
+        if (act === 'remove') return '删除记忆：' + String(a.old_text || a.memory_id || '').slice(0, 18);
+        if (act === 'batch') return '记忆批量更新（' + (Array.isArray(a.operations) ? a.operations.length : '?') + ' 项）';
         return '记忆操作：' + (act || '?');
       }
       case 'mem0_search':
-        return '🧠 记忆检索：' + ((a.query || '').slice(0, 50) || '无关键词');
+        return '记忆检索：' + ((a.query || '').slice(0, 50) || '无关键词');
       case 'mem0_add':
-        return '🧠 记住：' + String(a.content || '').slice(0, 40) + '（Mem0）';
+        return '记住：' + String(a.content || '').slice(0, 40) + '（Mem0）';
       case 'mem0_update':
-        return '🧠 更新记忆：' + String(a.text || '').slice(0, 30);
+        return '更新记忆：' + String(a.text || '').slice(0, 30);
       case 'mem0_delete':
-        return '🧠 删除记忆：' + String(a.memory_id || '?');
+        return '删除记忆：' + String(a.memory_id || '?');
       case 'todo':
         return '待办事项：' + (a.action || '?');
       case 'clarify':
@@ -507,9 +524,12 @@ export function initResponsiveDrawer() {
     hamburger.type = 'button';
     hamburger.setAttribute('aria-label', '打开菜单');
     hamburger.style.cssText = 'position:fixed;top:12px;left:12px;z-index:1200;display:none;' +
+      'align-items:center;justify-content:center;' +
       'width:40px;height:40px;border-radius:10px;border:1px solid var(--ml-card-border);' +
       'background:var(--ml-card);color:var(--ml-text);font-size:18px;cursor:pointer;';
-    hamburger.textContent = '☰';
+    // 三横线用内联 SVG（与 icons.js 的 menu 同一几何），不再用 ☰ 字符
+    hamburger.innerHTML = '<svg class="ml-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+      '<path d="M4 7h16M4 12h16M4 17h16"/></svg>';
     document.body.appendChild(hamburger);
   }
   const sidebar = document.querySelector('.sidebar') || document.querySelector('.side') || document.querySelector('aside');

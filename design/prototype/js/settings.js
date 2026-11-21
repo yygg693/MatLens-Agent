@@ -6,6 +6,7 @@
  *             点「编辑」就地展开（API key 小眼睛 / base_url / 模型目录）
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, jget, jpost, jput, jgetSilent } from './core.js';
+import { ic } from './icons.js';
 import { confirmDialog } from './dialog.js';
 import {
   SKINS, applyThemePreference, normalizePreference, onSystemSchemeChange, readPreference,
@@ -286,7 +287,7 @@ function editorCardHtml(p, label, configured) {
       '<div style="position:relative">' +
         '<input class="stng-input" id="ed-key" type="password" placeholder="' + esc(ph) + '" autocomplete="off" style="padding-right:38px">' +
         '<button type="button" id="ed-key-eye" title="显示/隐藏" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--ml-text-faint);cursor:pointer;padding:4px">' +
-          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' +
         '</button>' +
       '</div>' +
       '<div class="stng-divider"></div>' +
@@ -300,7 +301,7 @@ function editorCardHtml(p, label, configured) {
         '<div style="display:flex;gap:6px;align-items:center">' +
           '<input class="stng-input" id="ed-model-input" type="text" placeholder="点右侧下载按钮拉取模型" value="' + esc(ST._sel || '') + '" style="flex:1">' +
           '<button class="stng-icon-btn" id="ed-fetch" title="从 API 获取模型列表">' +
-            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>' +
           '</button>' +
         '</div>' +
         '<div id="ed-model-menu" style="display:none;position:relative;margin-top:4px;max-height:180px;overflow-y:auto;background:var(--ml-card-solid);border:1px solid var(--ml-card-border);border-radius:var(--radius-m);backdrop-filter:blur(var(--ml-glass-blur));-webkit-backdrop-filter:blur(var(--ml-glass-blur));box-shadow:var(--ml-shadow)"></div>' +
@@ -334,7 +335,7 @@ function renderModelRows() {
       '<input class="mid" placeholder="模型 ID，如 deepseek-chat" value="' + esc(r.id) + '">' +
       '<input class="mlab" placeholder="友好名（可留空）" value="' + esc(r.label) + '">' +
       (isSel ? '<span class="stng-cur">当前</span>' : '') +
-      '<button class="stng-del" title="删除">🗑</button>' +
+      '<button class="stng-del" title="删除">' + ic('trash') + '</button>' +
     '</div>';
   }).join('');
   box.querySelectorAll('.stng-model-row').forEach(row => {
@@ -623,7 +624,7 @@ export function mountMlSelect(uiId) {
   btn.setAttribute('aria-haspopup', 'listbox');
   btn.setAttribute('aria-expanded', 'false');
   btn.innerHTML = '<span class="ml-sel-val"></span>' +
-    '<svg class="ml-sel-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+    '<svg class="ml-sel-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
   const menu = document.createElement('div');
   menu.className = 'ml-menu';
   menu.setAttribute('role', 'listbox');

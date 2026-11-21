@@ -4,6 +4,7 @@
 import { esc, $id, toast, toastUndo, jget, jpost, jdel, rovingKeys } from './core.js';
 import { confirmDialog, alertDialog } from './dialog.js';
 import { skRows } from './skeleton.js';
+import { ic } from './icons.js';
 
 /* ── 右侧记忆侧栏 ─────────────────────────────────────── */
 /** 右栏记忆面板（2026-10-15 迁至 chat_right.js 重写版）。
@@ -1529,8 +1530,8 @@ function rowHtml(m) {
     '<span class="mr-bar" style="background:' + color + '"></span>' +
     '<div class="mr-main"><div class="mr-text">' + escapeHtml(_cleanMemText(m.memory)) + '</div>' +
     '<div class="mr-meta">' + meta.join('') + '</div></div>' +
-    '<div class="mr-ops"><button class="edit" data-id="' + idEsc + '" title="编辑">✎</button>' +
-    '<button class="del" data-id="' + idEsc + '" title="删除">✕</button></div>' +
+    '<div class="mr-ops"><button class="edit" data-id="' + idEsc + '" title="编辑">' + ic('pen') + '</button>' +
+    '<button class="del" data-id="' + idEsc + '" title="删除">' + ic('trash') + '</button></div>' +
     '</div>';
 }
 

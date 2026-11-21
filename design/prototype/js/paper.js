@@ -5,6 +5,7 @@
 import { esc, $id, toast, renderMarkdown, jget, jpost, psCard, S, trapFocus } from './core.js';
 import { confirmDialog } from './dialog.js';
 import { skRows } from './skeleton.js';
+import { ic } from './icons.js';
 import { linkItem, unlinkItem } from './project.js';
 // 2026-11-13（P2-2a）：每步留快照 + 版本差异对比
 import { snapshotAll, versionCount, openVersions, clearVersions } from './paper-vers.js';
@@ -104,7 +105,7 @@ export function renderPaperList() {
       + '<div class="paper-track"><i style="width:' + pct + '%"></i></div>'
       + '<button type="button" class="paper-del" data-pid="' + esc(p.id) + '"'
       + ' data-title="' + esc(p.title || '') + '" title="删除课题"'
-      + ' aria-label="删除课题「' + esc(p.title || '') + '」">✕</button>'
+      + ' aria-label="删除课题「' + esc(p.title || '') + '」">' + ic('x') + '</button>'
       + '</div>';
   }).join('');
   el.querySelectorAll('.paper-item').forEach(item => {
@@ -272,19 +273,19 @@ export function renderPaperPanel() {
         '<span class="tag" id="p-status" style="' + (status === 'done' ? 'color:var(--ml-ok)' : status === 'error' ? 'color:var(--ml-danger)' : status === 'running' ? 'color:var(--ml-warn)' : 'color:var(--ml-text-faint)') + '">' + statusText + '</span>' +
       '</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-        (content ? '<button class="btn btn-ghost btn-sm" id="btn-p-mode">' + (_paperMode === 'edit' ? '👁 查看' : '✎ 编辑') + '</button>' : '') +
-        (vers ? '<button class="btn btn-ghost btn-sm" id="btn-p-ver" title="这一步留了 ' + vers + ' 个历史版本：可逐行对比差异，也可恢复旧版">🕘 版本 ' + vers + '</button>' : '') +
+        (content ? '<button class="btn btn-ghost btn-sm" id="btn-p-mode">' + (_paperMode === 'edit' ? '查看' : '编辑') + '</button>' : '') +
+        (vers ? '<button class="btn btn-ghost btn-sm" id="btn-p-ver" title="这一步留了 ' + vers + ' 个历史版本：可逐行对比差异，也可恢复旧版">版本 ' + vers + '</button>' : '') +
         '<button class="btn btn-ghost btn-sm" id="btn-p-save">保存编辑</button>' +
-        (curStage === 'write' ? '<button class="btn btn-ghost btn-sm" id="btn-p-data" title="录入/导入实验数据：必须标注拟议或实测，AI 不得编造数据冒充实验结果">🧪 实验数据' + ((curPaper.data && curPaper.data.status === 'measured') ? ' <span style="color:var(--ml-ok)">●实测</span>' : (curPaper.data ? ' <span style="color:var(--ml-warn)">●拟议</span>' : '')) + '</button>' : '') +
-        (curStage === 'write' ? '<button class="btn btn-ghost btn-sm" id="btn-p-cite" title="核对正文 [n] 与引用白名单：越界、未引用、重复编号、缺字段">🔎 引用审计</button>' : '') +
-        ((curStage === 'write' || curStage === 'export') ? '<button class="btn btn-ghost btn-sm" id="btn-p-fig" title="列出/生成论文图件，可一键插入写作步">🖼 图件</button>' : '') +
-        (!isLast ? '<button class="btn btn-primary btn-sm" id="btn-p-run" ' + (prevDone ? '' : 'disabled title="先完成上一步"') + ' style="' + (prevDone ? '' : 'opacity:.45;cursor:not-allowed') + '">' + (prevDone ? (status === 'done' ? '重新生成' : '▶ 生成') : '⚠ 先完成上一步') + '</button>' : '') +
+        (curStage === 'write' ? '<button class="btn btn-ghost btn-sm" id="btn-p-data" title="录入/导入实验数据：必须标注拟议或实测，AI 不得编造数据冒充实验结果">实验数据' + ((curPaper.data && curPaper.data.status === 'measured') ? ' <span style="color:var(--ml-ok)">●实测</span>' : (curPaper.data ? ' <span style="color:var(--ml-warn)">●拟议</span>' : '')) + '</button>' : '') +
+        (curStage === 'write' ? '<button class="btn btn-ghost btn-sm" id="btn-p-cite" title="核对正文 [n] 与引用白名单：越界、未引用、重复编号、缺字段">引用审计</button>' : '') +
+        ((curStage === 'write' || curStage === 'export') ? '<button class="btn btn-ghost btn-sm" id="btn-p-fig" title="列出/生成论文图件，可一键插入写作步">图件</button>' : '') +
+        (!isLast ? '<button class="btn btn-primary btn-sm" id="btn-p-run" ' + (prevDone ? '' : 'disabled title="先完成上一步"') + ' style="' + (prevDone ? '' : 'opacity:.45;cursor:not-allowed') + '">' + (prevDone ? (status === 'done' ? '重新生成' : '生成') : '先完成上一步') + '</button>' : '') +
         '<button class="btn btn-ghost btn-sm" id="btn-p-cancel" style="display:none">停止</button>' +
-        '<button class="btn btn-ghost btn-sm" id="btn-p-word" title="按设置页默认格式导出成稿（docx/tex/md）">📥 导出成稿</button>' +
-        '<button class="btn btn-ghost btn-sm" id="btn-p-tokb" title="把成稿回流到知识库">📚 回流知识库</button>' +
+        '<button class="btn btn-ghost btn-sm" id="btn-p-word" title="按设置页默认格式导出成稿（docx/tex/md）">导出成稿</button>' +
+        '<button class="btn btn-ghost btn-sm" id="btn-p-tokb" title="把成稿回流到知识库">回流知识库</button>' +
       '</div>' +
     '</div>' +
-    (prev && !prevDone ? '<div style="font-size:12px;color:var(--ml-warn);margin-bottom:10px">⚠ 前置步骤「' + PAPER_LABELS[prev] + '」未完成，请先完成上一步</div>' : '') +
+    (prev && !prevDone ? '<div style="font-size:12px;color:var(--ml-warn);margin-bottom:10px">前置步骤「' + PAPER_LABELS[prev] + '」未完成，请先完成上一步</div>' : '') +
     (curStage === 'search' ? _renderRefCards() : '') +
     (curStage === 'write' ? _renderDataBlock() : '') +
     '<div style="flex:1;min-height:0;display:flex;flex-direction:column">' +
@@ -486,7 +487,7 @@ function _renderDataBlock() {
     const notes = (d && d.notes) || '';
     const tablesJson = (d && Array.isArray(d.tables) && d.tables.length) ? JSON.stringify(d.tables, null, 2) : '';
     html += '<div id="p-data-panel" style="border:1px solid var(--ml-card-border);border-radius:var(--radius-l);padding:12px;margin-bottom:10px;background:var(--ml-card-deep)">' +
-      '<div style="font-size:12.5px;font-weight:700;margin-bottom:8px;color:var(--ml-text)">🧪 实验数据录入' +
+      '<div style="font-size:12.5px;font-weight:700;margin-bottom:8px;color:var(--ml-text)">实验数据录入' +
         '<span style="font-weight:400;color:var(--ml-text-faint)">　学术诚信：请如实标注「拟议/实测」，AI 不会、也不得编造数据冒充实验结果</span>' +
       '</div>' +
       '<div style="margin-bottom:8px;font-size:12.5px;display:flex;gap:16px;flex-wrap:wrap">' +
@@ -650,7 +651,7 @@ export async function exportPaper(fmt, force) {
       const lines = [];
       (gate.reasons || []).forEach(r => lines.push('· ' + r));
       (gate.blocking || []).forEach(b => lines.push('  ' + b));
-      const msg = '⚠️ 这篇论文尚未达到导出质量标准\n\n'
+      const msg = '这篇论文尚未达到导出质量标准\n\n'
         + lines.join('\n')
         + '\n\n建议先执行「质量巡检」并按建议修订。';
       const ok = await confirmDialog({
@@ -688,7 +689,7 @@ export async function exportPaper(fmt, force) {
   } catch (e) {
     toast('导出失败：' + (e.message || e), 'err');
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '📥 导出成稿'; }
+    if (btn) { btn.disabled = false; btn.textContent = '导出成稿'; }
   }
 }
 
@@ -707,7 +708,7 @@ export async function toKb() {
   } catch (e) {
     toast('回流失败：' + (e.message || e), 'err');
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '📚 回流知识库'; }
+    if (btn) { btn.disabled = false; btn.textContent = '回流知识库'; }
   }
 }
 

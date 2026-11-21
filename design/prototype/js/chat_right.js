@@ -19,6 +19,7 @@
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, jget, jdel, S } from './core.js';
 import { confirmDialog } from './dialog.js';
+import { ic } from './icons.js';
 
 const TABS = ['mem', 'cite', 'files', 'tl'];
 let _active = 'mem';
@@ -115,7 +116,7 @@ async function renderMem() {
         '<div class="rm-head">' +
           '<span class="rm-cat ' + _catClass(cat) + '">' + esc(cat) + '</span>' +
           '<span class="rm-time">' + esc(meta) + '</span>' +
-          '<button class="rm-del" title="删除这条记忆">✕</button>' +
+          '<button class="rm-del" title="删除这条记忆">' + ic('x') + '</button>' +
         '</div>' +
         '<div class="rm-body">' + esc(brief) + '</div>' +
         '</div>';

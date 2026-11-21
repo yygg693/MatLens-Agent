@@ -10,8 +10,9 @@
  *    来源；不再只复制一个工具名；
  * 4. 分类标签由后端动态下发（29 个），不再写死。
  * ═══════════════════════════════════════════════════════════════ */
-import { esc, $id, toast, jget, psCard, toolCatColor } from './core.js';
+import { esc, $id, toast, jget, psCard, toolCatColor, stripEmoji } from './core.js';
 import { skCards, skLines } from './skeleton.js';
+import { ic, toolIcon, hasToolIcon } from './icons.js';
 import { setToolData } from './chat.js';
 import { promptDialog } from './dialog.js';
 import { linkItem, currentProject } from './project.js';
@@ -162,13 +163,13 @@ function _drawerHtml(t) {
     exHtml +
     '<div class="tw-actions">' +
       '<button class="btn btn-primary btn-sm" id="tw-send"' + (t.available === false ? ' disabled' : '') +
-        '>发送到对话框</button>' +
+        '>发送到对话</button>' +
       '<button class="btn btn-ghost btn-sm" id="tw-save-tpl"' + (p.length ? '' : ' disabled') +
-        ' title="把这组参数存成分机模板，下次一键填回">存为参数模板</button>' +
+        ' title="把这组参数存成分机模板，下次一键填回">存为模板</button>' +
       '<button class="btn btn-ghost btn-sm" id="tw-to-proj" disabled ' +
-        'title="把这组参数记进当前课题的操作日志，复现时可照着重跑">存进课题日志</button>' +
-      '<button class="btn btn-ghost btn-sm" id="tw-copy">复制工具名</button>' +
-      '<button class="btn btn-ghost btn-sm" id="tw-schema">复制 JSON Schema</button>' +
+        'title="把这组参数记进当前课题的操作日志，复现时可照着重跑">存进日志</button>' +
+      '<button class="btn btn-ghost btn-sm" id="tw-copy">复制名称</button>' +
+      '<button class="btn btn-ghost btn-sm" id="tw-schema">复制 Schema</button>' +
     '</div>';
 }
 
@@ -191,7 +192,7 @@ function _syncDrawerHead(t) {
   if (!t) {
     title.textContent = '工具详情';
     sub.textContent = '';
-    icon.textContent = '⚡';
+    icon.innerHTML = ic('settings');
     icon.style.background = 'rgba(var(--ml-sky-rgb),.12)';
     icon.style.color = 'var(--ml-accent)';
     return;
@@ -201,7 +202,8 @@ function _syncDrawerHead(t) {
   sub.textContent = t.name || '';
   const cat = t.category_cn || t.cat;
   const c = cat ? catColor(cat) : 'var(--ml-accent)';
-  icon.textContent = t.emoji || (cn[0] || '⚡');
+  // 有语义图标的走线性图标；没有的保留汉字首字方块（唯一性比同款 spark 强）
+  icon.innerHTML = hasToolIcon(t.name, cat) ? toolIcon(t.name, cat) : esc(cn[0] || '·');
   icon.style.background = c + '1f';
   icon.style.color = c;
 }
@@ -211,7 +213,7 @@ function _syncDrawerHead(t) {
  *  这就是「工具不能真正用起来」的根因。现在直接在抽屉里填，一键送进对话框。 */
 function _formHtml(t, params) {
   if (!params.length) {
-    return '<div class="tw-run-note">该工具无需参数，点「发送到对话框」即可让 Agent 调用。</div>';
+    return '<div class="tw-run-note">该工具无需参数，点「发送到对话」即可让 Agent 调用。</div>';
   }
   return '<div class="tw-sec-title">填写参数</div>' +
     '<div class="tw-form" id="tw-form">' +
@@ -263,14 +265,14 @@ function _renderTplBlock(t) {
   const list = _tplsFor(t.name);
   if (!list.length) {
     box.innerHTML = '<div class="tw-tpl-h">参数模板<span>本机保存，最多 8 组</span></div>' +
-      '<div class="tw-tpl-empty">还没有模板：填好参数点「存为参数模板」，下次点名称就能一键填回</div>';
+      '<div class="tw-tpl-empty">还没有模板：填好参数点「存为模板」，下次点名称就能一键填回</div>';
     return;
   }
-  box.innerHTML = '<div class="tw-tpl-h">参数模板<span>点名称填回，✕ 删除</span></div>' +
+  box.innerHTML = '<div class="tw-tpl-h">参数模板<span>点名称填回，叉号删除</span></div>' +
     '<div class="tw-tpl-list">' + list.map((x, i) =>
       '<span class="tw-tpl-chip"><button type="button" class="tw-tpl-apply" data-apply="' + i + '"' +
       ' title="' + esc(_argsSummary(x.args, 140)) + '">' + esc(x.label || ('模板 ' + (i + 1))) + '</button>' +
-      '<button type="button" class="tw-tpl-del" data-del="' + i + '" title="删除该模板">✕</button></span>').join('') +
+      '<button type="button" class="tw-tpl-del" data-del="' + i + '" title="删除该模板">' + ic('x') + '</button></span>').join('') +
     '</div>';
   box.querySelectorAll('[data-apply]').forEach((b) => {
     b.onclick = () => {
@@ -460,7 +462,7 @@ function _match(t) {
   const q = TOOL_FILTER.q;
   if (TOOL_FILTER.onlyAvailable && t.available === false) return false;
   const cat = TOOL_FILTER.cat;
-  if (cat === '★ 收藏') {
+  if (cat === '收藏' || cat === '★ 收藏') {   // 兼容上一次存下来的旧分类名
     if (!_isFav(t.name)) return false;
   } else if (cat === '最近使用') {
     if (_recents().every(x => x.name !== t.name)) return false;
@@ -487,8 +489,8 @@ export function renderToolGrid() {
   if (!list.length) {
     grid.innerHTML = '<div style="color:var(--ml-text-faint);font-size:13px;padding:40px;text-align:center">' +
       (TOOL_FILTER.q ? '没有匹配「' + esc(TOOL_FILTER.q) + '」的条目'
-        : (TOOL_FILTER.cat === '★ 收藏' ? '还没有收藏：点工具卡右上角的 ☆，之后会置顶'
-          : (TOOL_FILTER.cat === '最近使用' ? '还没有用过工具：在抽屉里点「发送到对话框」后会记在这里'
+        : (TOOL_FILTER.cat === '收藏' || TOOL_FILTER.cat === '★ 收藏' ? '还没有收藏：点工具卡右上角的星标，之后会置顶'
+          : (TOOL_FILTER.cat === '最近使用' ? '还没有用过工具：在抽屉里点「发送到对话」后会记在这里'
             : '暂无条目'))) + '</div>';
     return;
   }
@@ -502,10 +504,17 @@ export function renderToolGrid() {
     const c = catColor(catLabel);
     // 标题/描述：中文优先，缺失回落英文
     const label = (isSkill ? (t.cn || t.name) : (t.cn || t.name));
-    const descText = (isSkill ? (t.desc_cn || t.desc) : (t.desc)) || '';
+    // 后端工具描述里偶尔夹带 emoji（如 "React to a message with 🙂"）。
+    // UI 层统一剥掉：卡片描述是说明文字，不该出现彩色字形。
+    const descText = stripEmoji((isSkill ? (t.desc_cn || t.desc) : (t.desc)) || '');
     const meta = isSkill
       ? (t.scope + (t.category ? ' / ' + t.category : ''))
       : (t.cat + (t.available === false ? ' · 不可用' : ''));
+    // 工具卡：有语义图标走 SVG（按名 → 前缀 → 分类三级兜底）；
+    // 技能卡没有稳定分类，保留中文名首字方块当身份标识。
+    const tileIcon = (!isSkill && hasToolIcon(t.name, t.cat))
+      ? toolIcon(t.name, t.cat)
+      : esc(label[0]);
     const badge = (t.params_detail && t.params_detail.length)
       ? '<span class="tt-badge">' + t.params_detail.length + ' 参数</span>' : '';
     const tplN = _tplsFor(t.name).length;
@@ -517,8 +526,13 @@ export function renderToolGrid() {
       '<button type="button" class="tt-fav' + (fav ? ' on' : '') + '" data-fav="' + esc(t.name) + '"' +
         ' aria-pressed="' + (fav ? 'true' : 'false') + '"' +
         ' title="' + (fav ? '取消收藏' : '收藏并置顶') + '" aria-label="' + (fav ? '取消收藏' : '收藏') + '">' +
-        (fav ? '★' : '☆') + '</button>' +
-      '<div class="tt-icon" style="background:' + c + '1f;color:' + c + '">' + esc(label[0]) + '</div>' +
+        ic(fav ? 'starFill' : 'star') + '</button>' +
+      // 图标底板：分类色 20% 淡染（color-mix 让 rgb()/hex 两种令牌值都成立），
+      // 图标线条往正文色拉一档再上色 —— 纯分类色在深色皮肤里细线太虚，
+      // 12% 的旧底板几乎看不见，两张卡摆一起就只是"两团灰"。
+      '<div class="tt-icon" style="background:' + c + '2b;' +
+        'background:color-mix(in srgb, ' + c + ' 20%, transparent);' +
+        'color:' + c + ';color:color-mix(in srgb, ' + c + ' 86%, var(--ml-text))">' + tileIcon + '</div>' +
       '<div class="tt-name">' + esc(label) + '</div>' +
       '<div class="tt-mono">' + esc(t.name) + '</div>' +
       '<div class="tt-desc">' + esc(descText) + '</div>' +
@@ -551,7 +565,7 @@ function _recentCardHtml() {
   const icon = 'M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0z';
   if (!list.length) {
     return psCard('最近使用', icon,
-      '<div class="ps-recent-empty">还没用过工具。在抽屉里点「发送到对话框」后会记在这里，最多 12 条。</div>');
+      '<div class="ps-recent-empty">还没用过工具。在抽屉里点「发送到对话」后会记在这里，最多 12 条。</div>');
   }
   return psCard('最近使用', icon, list.map(r =>
     '<button type="button" class="ps-recent" data-tool="' + esc(r.name) + '" title="打开这个工具的详情">' +
@@ -620,7 +634,7 @@ export async function loadTools() {
   // 分类标签（后端动态下发，避免前端写死）
   const tags = $id('tool-tags');
   if (tags) {
-    const cats = ['全部', '★ 收藏', '最近使用'].concat(d.categories || []);
+    const cats = ['全部', '收藏', '最近使用'].concat(d.categories || []);
     if (skills.length) cats.push('全部技能');
     tags.innerHTML = cats.map(c =>
       '<span class="tag' + (c === TOOL_FILTER.cat ? ' active' : '') + '" data-cat="' + esc(c) + '">' +
@@ -649,9 +663,9 @@ export async function loadTools() {
       psCard('使用说明', 'M12 8v4M12 16h.01',
         '<div style="font-size:12px;line-height:1.9;color:var(--ml-text-dim)">' +
         '· 点任意卡片<b>查看详情</b>：参数、示例、来源<br>' +
-        '· 点卡片右上角 ☆ <b>收藏置顶</b>，下次排在最前面<br>' +
-        '· 填好参数可<b>存为模板</b>，下次一键填回；也可<b>存进课题日志</b><br>' +
-        '· 点「复制工具名」到智能对话中调用<br>' +
+        '· 点卡片右上角的星标 <b>收藏置顶</b>，下次排在最前面<br>' +
+        '· 填好参数可<b>存为模板</b>，下次一键填回；也可<b>存进日志</b><br>' +
+        '· 点「复制名称」到智能对话中调用<br>' +
         '<span style="color:var(--ml-text-faint);font-size:11px">材料工具由插件注册；通用能力来自 Agent 核心（已按可调用性过滤）。</span>' +
         '</div>');
     ts.querySelectorAll('.ps-recent').forEach(b => {
@@ -715,19 +729,19 @@ export async function openToolCatalog() {
     let html = '';
     const mat = d.material || [];
     const gitems = gen.items || [];
-    html += '<div class="tc-sec-title">🧪 材料科研工具<span class="tc-sec-count">' + mat.length + '</span></div>';
+    html += '<div class="tc-sec-title">' + ic('flask') + ' 材料科研工具<span class="tc-sec-count">' + mat.length + '</span></div>';
     html += '<div class="tc-list">' +
       (mat.length ? mat.map(t => _tcItemHtml(t, 'material')).join('')
         : '<div class="tc-empty">暂无材料工具</div>') + '</div>';
-    html += '<div class="tc-sec-title">🤖 通用能力<span class="tc-sec-count">' + (gitems.length) + '</span></div>';
+    html += '<div class="tc-sec-title">' + ic('cpu') + ' 通用能力<span class="tc-sec-count">' + (gitems.length) + '</span></div>';
     html += '<div class="tc-list">' +
       (gitems.length ? gitems.map(t => _tcItemHtml(t, 'general')).join('')
         : '<div class="tc-empty">暂无通用能力</div>') + '</div>';
     if (skills.length) {
-      html += '<div class="tc-sec-title">🎓 技能<span class="tc-sec-count">' + skills.length + '</span></div>';
+      html += '<div class="tc-sec-title">' + ic('cap') + ' 技能<span class="tc-sec-count">' + skills.length + '</span></div>';
       html += '<div class="tc-list">' + skills.map(x => _tcItemHtml(x, 'skill')).join('') + '</div>';
     }
-    html += '<div class="tc-run-hint">点任意条目 → 填参数 → 「发送到对话框」，Agent 即可执行</div>';
+    html += '<div class="tc-run-hint">点任意条目 → 填参数 → 「发送到对话」，Agent 即可执行</div>';
     body.innerHTML = html;
 
     // 事件委托：点条目开详情抽屉

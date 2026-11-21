@@ -11,6 +11,7 @@
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, jget, jpost, jput, jdel, S, TOOL_ICON, friendlyToolArgs } from './core.js';
 import { confirmDialog, promptDialog } from './dialog.js';
+import { ic } from './icons.js';
 
 /* ── 功能性标签面板：模型 / 上下文 / 审批 / 工作区 ─────── */
 const _chipPanelChip = { 'model-panel': 'chip-model', 'context-panel': 'chip-context', 'approval-panel': 'chip-approval', 'ws-panel': 'chip-ws' };
@@ -261,7 +262,7 @@ function _renderApprovalList(kind, arr) {
   const input = $id(kind === 'allow' ? 'ap-allow-input' : 'ap-deny-input');
   box.innerHTML = (arr || []).map(t =>
     '<span class="ap-tag' + (kind === 'deny' ? ' deny' : '') + '" data-rm="' + esc(t) + '" title="点击移除">' +
-    esc(t) + '<i>✕</i></span>').join('')
+    esc(t) + '<i>' + ic('x') + '</i></span>').join('')
     + '<input class="ap-input" id="' + (kind === 'allow' ? 'ap-allow-input' : 'ap-deny-input')
     + '" placeholder="工具名，回车添加">';
   const inp = box.querySelector('.ap-input');
@@ -430,7 +431,7 @@ export async function renderWsPanel() {
         (w.is_git ? '<em class="ws-badge">git</em>' : '') +
         (w.exists ? '' : '<em class="ws-badge ws-bad">目录丢失</em>') + '</span>' +
         '<span class="ws-path">' + esc(w.path) + '</span></span>' +
-        '<button class="ws-del" data-delws="' + esc(w.id) + '" title="从列表移除（不删磁盘目录）">✕</button>' +
+        '<button class="ws-del" data-delws="' + esc(w.id) + '" title="从列表移除（不删磁盘目录）">' + ic('x') + '</button>' +
         '</div>';
     }).join('');
   } else {

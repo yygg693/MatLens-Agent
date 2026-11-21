@@ -18,6 +18,7 @@
  *             不再调用 newSession()。
  * ═══════════════════════════════════════════════════════════════ */
 import { $id } from './core.js';
+import { ic } from './icons.js';
 import { sendMsg, stop } from './chat_sse.js';
 import { newSession, restoreSession } from './sessions.js';
 import { pickUpload } from './kb.js';
@@ -148,7 +149,7 @@ export function bindRailDrawer() {
     close.className = 'rail-close';
     close.title = '收起右栏';
     close.setAttribute('aria-label', '收起右栏');
-    close.textContent = '✕';
+    close.innerHTML = ic('x');
     close.addEventListener('click', () => setRailOpen(false));
     (document.getElementById('main') || document.body).appendChild(close);
   }

@@ -6,6 +6,7 @@ import {
   esc, $id, toast, renderMarkdown, jget, jpost, jput,
   S, TOOL_ICON, friendlyToolArgs, toolCatColor,
 } from './core.js';
+import { ic } from './icons.js';
 import { loadSessions } from './sessions.js';
 import { loadMemory } from './graph.js';
 // 2026-10-15 拆分：功能标签面板
@@ -355,8 +356,8 @@ export function renderAttachPreview() {
   const atts = S.attachments || [];
   box.style.display = atts.length ? 'flex' : 'none';
   box.innerHTML = atts.map((a, i) =>
-    '<div class="attach-pill"><span class="ap-ic">📎</span><span class="ap-name" title="' + esc(a.path) + '">' + esc(a.name) + '</span>' +
-    '<span class="ap-x" data-i="' + i + '">✕</span></div>').join('');
+    '<div class="attach-pill"><span class="ap-ic">' + ic('paperclip') + '</span><span class="ap-name" title="' + esc(a.path) + '">' + esc(a.name) + '</span>' +
+    '<span class="ap-x" data-i="' + i + '">' + ic('x') + '</span></div>').join('');
   box.querySelectorAll('.ap-x').forEach(x => {
     x.onclick = () => {
       S.attachments.splice(parseInt(x.dataset.i, 10), 1);

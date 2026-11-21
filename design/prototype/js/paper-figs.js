@@ -10,6 +10,7 @@
  *   3. 上传：把前端 Canvas 导出的 PNG 落到同一目录（走新加的 upload 接口）
  */
 import { esc, $id, toast, jget, jpost, trapFocus } from './core.js';
+import { ic } from './icons.js';
 import { downloadText as _download } from './paper-cite.js';
 
 let _mask = null, _panel = null, _release = null, _esc = null;
@@ -111,7 +112,7 @@ export function openFigPanel(paper, onSaved) {
     '<div class="ca-head">' +
       '<div><div class="ca-title">论文图件</div>' +
       '<div class="ca-sub">' + esc(paper.title || '未命名') + ' · 图件按「写作步正文里的图注 + 实验数据表」生成</div></div>' +
-      '<button type="button" class="ca-x" id="fg-close" aria-label="关闭">✕</button>' +
+      '<button type="button" class="ca-x" id="fg-close" aria-label="关闭">' + ic('x') + '</button>' +
     '</div>' +
     '<div class="fg-toolbar">' +
       '<button type="button" class="ca-btn" id="fg-refresh">刷新列表</button>' +
@@ -142,7 +143,7 @@ export function openFigPanel(paper, onSaved) {
     if (!figs.length) {
       body.innerHTML = '<div class="fg-empty">' +
         '还没有图件。<br>正文里写「图 1 …」这样的图注后点上面的「按正文生成图件」；<br>' +
-        '数据图需要写作步「🧪 实验数据」里有 <b>实测</b> 数据表，没数据会被跳过（不编造数据）。' +
+        '数据图需要写作步「实验数据」里有 <b>实测</b> 数据表，没数据会被跳过（不编造数据）。' +
         '</div>';
       return;
     }

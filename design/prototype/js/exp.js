@@ -9,13 +9,15 @@ import { openMenu } from './menu.js';
 import { startTask } from './tasks.js';
 // 2026-11-14 P2-2b：实验图表 → 论文（上传图件 + 插入写作步）
 import { pushCanvasFigure } from './paper-figs.js';
+import { ic } from './icons.js';
 
 // 2026-11-12：模板色/分类色改为读皮肤令牌（k 是令牌名，读不到再退回原始 hex）
+// 2026-11-20：模板图标从 emoji 换成线性图标（同一套 24×24 stroke）
 const EXP_TPL_META = {
-  standard: { icon: '📋', k: '--ml-sky', c: '#38bdf8', desc: '通用流程编排与标准化记录' },
-  synthesis: { icon: '⚗️', k: '--ml-indigo', c: '#6366f1', desc: '前驱体/温度/气氛/后处理 → 合成方案' },
-  characterization: { icon: '🔬', k: '--ml-teal', c: '#34d399', desc: 'XRD/SEM/电化学 → 表征测试方案' },
-  electrochem: { icon: '⚡', k: '--ml-warn', c: '#fbbf24', desc: 'CV/EIS/充放电 → 电化学测试方案' },
+  standard: { icon: ic('clipboard'), k: '--ml-sky', c: '#38bdf8', desc: '通用流程编排与标准化记录' },
+  synthesis: { icon: ic('flask'), k: '--ml-indigo', c: '#6366f1', desc: '前驱体/温度/气氛/后处理 → 合成方案' },
+  characterization: { icon: ic('microscope'), k: '--ml-teal', c: '#34d399', desc: 'XRD/SEM/电化学 → 表征测试方案' },
+  electrochem: { icon: ic('bolt'), k: '--ml-warn', c: '#fbbf24', desc: 'CV/EIS/充放电 → 电化学测试方案' },
 };
 function _tplColor(meta) { return _cssVar(meta.k, meta.c); }
 // 旧键 hydrothermal/solgel/calcination 后端已归并为 synthesis，前端元数据补一个映射，
@@ -83,7 +85,7 @@ export async function loadExpTemplates() {
   // 后端返回的规范四键中若不含当前 expTpl（设置值异常），回退到第一个
   if (!d.templates.some(t => t.key === expTpl)) expTpl = d.templates[0].key;
   el.innerHTML = d.templates.map(t => {
-    const meta = EXP_TPL_META[t.key] || { icon: '🧪', k: '--ml-text-faint', c: '#94a3b8', desc: t.applicable || '' };
+    const meta = EXP_TPL_META[t.key] || { icon: ic('flask'), k: '--ml-text-faint', c: '#94a3b8', desc: t.applicable || '' };
     const mc = _tplColor(meta);
     const sel = t.key === expTpl ? ' selected' : '';
     return '<div class="exp-tile' + sel + '" data-tpl="' + t.key + '">' +
@@ -137,20 +139,22 @@ function renderProtocol(d) {
   const steps = (d.steps || []).map((s, i) => '<div style="margin:5px 0;line-height:1.6"><b>' + (i + 1) + '.</b> ' + esc(typeof s === 'object' ? (s.step || s.name || JSON.stringify(s)) : s) + '</div>').join('');
   const reagents = toList(d.reagents).map(r => '<span class="tag" style="margin:2px">' + esc(r) + '</span>').join('');
   const equip = toList(d.equipment).map(r => '<span class="tag tag-blue" style="margin:2px">' + esc(r) + '</span>').join('');
-  const safety = toList(d.safety).map(s => '<div style="margin:3px 0">⚠ ' + esc(s) + '</div>').join('');
+  const safety = toList(d.safety).map(s => '<div style="margin:3px 0;display:flex;gap:6px;align-items:flex-start">'
+    + '<span class="x-ic" style="color:var(--ml-warn);margin-top:1px">' + ic('alert') + '</span><span>' + esc(s) + '</span></div>').join('');
+  const secH = (icon, label) => '<div class="exp-sec-h">' + ic(icon) + '<span>' + label + '</span></div>';
   return '<div style="background:var(--ml-card);border:1px solid var(--ml-card-border);border-radius:12px;padding:16px">' +
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
       '<span style="font-weight:700">' + esc(d.goal || '') + '</span>' +
       '<span class="tag tag-purple">' + esc(d.template || '') + '</span>' +
     '</div>' +
     '<div style="font-size:12px;color:var(--ml-text-faint);margin-bottom:8px">适用：' + esc(d.applicable || '') + '</div>' +
-    '<div style="font-size:12px;font-weight:600;margin:10px 0 4px">🧪 试剂</div><div>' + (reagents || '—') + '</div>' +
-    '<div style="font-size:12px;font-weight:600;margin:10px 0 4px">🔬 仪器</div><div>' + (equip || '—') + '</div>' +
-    '<div style="font-size:12px;font-weight:600;margin:10px 0 4px">📋 步骤</div>' + (steps || '<div>—</div>') +
-    '<div style="font-size:12px;font-weight:600;margin:10px 0 4px">🛡 安全</div>' + (safety || '—') +
+    secH('flask', '试剂') + '<div>' + (reagents || '—') + '</div>' +
+    secH('microscope', '仪器') + '<div>' + (equip || '—') + '</div>' +
+    secH('clipboard', '步骤') + (steps || '<div>—</div>') +
+    secH('shield', '安全') + (safety || '—') +
     '<div style="font-size:11px;color:var(--ml-text-faint);margin-top:10px">' + esc(d.tips || '') + '</div>' +
     '<div style="margin-top:12px;display:flex;gap:8px">' +
-      '<button class="btn btn-primary btn-sm" id="btn-exp-save">💾 保存为记录</button>' +
+      '<button class="btn btn-primary btn-sm" id="btn-exp-save">保存为记录</button>' +
     '</div></div>';
   // 保存按钮绑定
   setTimeout(() => {

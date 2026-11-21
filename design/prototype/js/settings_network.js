@@ -111,7 +111,7 @@ export async function _npRefreshStatus() {
       _npSetStatus('ok', '出口 IP 已改变，隐私保护生效。目标站点看到的是代理 IP（' +
         (r.proxy_ip || '') + '），不是你的本机 IP。');
     } else {
-      _npSetStatus('bad', '⚠️ 出口 IP 与直连相同，代理未实际生效，你仍在裸奔。' +
+      _npSetStatus('bad', '出口 IP 与直连相同，代理未实际生效，你仍在裸奔。' +
         (r.advice ? ' ' + r.advice : ''));
     }
   } else {

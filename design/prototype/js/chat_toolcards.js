@@ -9,6 +9,7 @@
  * onChatEvent 只调用它们，不被它们调用，抽离不触碰流式主循环。
  * ═══════════════════════════════════════════════════════════════ */
 import { esc, $id, toast, S, TOOL_ICON, friendlyToolArgs } from './core.js';
+import { ic } from './icons.js';
 import { setChatStatus } from './chat_ui.js';
 
 /* ══════════════════════════════════════════════════════════
@@ -77,7 +78,7 @@ function _ensurePlanCard() {
   if (!flow) return null;
   const card = document.createElement('div');
   card.className = 'plan-track';
-  card.innerHTML = '<div class="plan-head"><span class="pl-ic">📋</span><span class="pl-title">任务计划</span>' +
+  card.innerHTML = '<div class="plan-head"><span class="pl-ic">' + ic('clipboard') + '</span><span class="pl-title">任务计划</span>' +
     '<span class="pl-summary">正在规划…</span><span class="pl-progress"></span><span class="pl-arrow">▸</span></div>' +
     '<div class="plan-body"></div>';
   card.querySelector('.plan-head').onclick = () => {
@@ -161,7 +162,7 @@ export function appendToolCard(data) {
   const friendly = friendlyToolArgs(name, args);
   step.dataset.t0 = String(Date.now());
   step.dataset.planIdx = String(_planAddStep(name, friendly));
-  step.innerHTML = '<span class="rs-icon">' + (TOOL_ICON[name] || '⚙') + '</span>' +
+  step.innerHTML = '<span class="rs-icon">' + (TOOL_ICON[name] || ic('settings')) + '</span>' +
     '<span class="rs-name" title="' + esc(friendly) + '">' + esc(friendly) + '</span>' +
     '<span class="rs-status">运行中</span>' +
     '<span class="rs-arrow">▸</span>';
@@ -209,7 +210,8 @@ export function resolveToolCard(data) {
     const detail = s.querySelector('.run-step-detail');
     if (detail && !detail.querySelector('.tool-error')) {
       detail.insertAdjacentHTML('beforeend',
-        '<div class="tool-error" style="color:var(--ml-danger);font-size:11.5px;margin-top:6px">⚠ ' + esc(errMsg) + '</div>');
+        '<div class="tool-error" style="color:var(--ml-danger);font-size:11.5px;margin-top:6px;display:flex;gap:5px;align-items:flex-start">'
+        + '<span style="flex:none;margin-top:1px">' + ic('alert') + '</span><span>' + esc(errMsg) + '</span></div>');
     }
     if (failCount >= 3) {
       s.classList.remove('running');
@@ -387,7 +389,7 @@ function _execStepEl(st) {
   el.className = 'ep-step ' + st.status;
   const statusTxt = st.status === 'ok' ? ('✓ 完成' + (st.dur ? ' · ' + st.dur + 's' : ''))
     : st.status === 'fail' ? '✕ 失败' : '运行中…';
-  el.innerHTML = '<div class="ep-step-head"><span class="es-ic">' + (TOOL_ICON[st.name] || '⚙') + '</span>' +
+  el.innerHTML = '<div class="ep-step-head"><span class="es-ic">' + (TOOL_ICON[st.name] || ic('settings')) + '</span>' +
     '<span class="es-name" title="' + esc(st.friendly || st.name) + '">' + esc(st.friendly || st.name) + '</span>' +
     '<span class="es-status">' + statusTxt + '</span>' +
     '<span class="es-loc" title="在对话流中定位该调用" style="flex:none;font-size:11px;cursor:pointer;color:var(--ml-text-faint);padding:2px 4px;border-radius:5px">⌖</span></div>' +

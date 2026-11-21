@@ -17,6 +17,7 @@
 import { esc, $id, toast, jget, jpost, jdel, S, rovingKeys, trapFocus } from './core.js';
 import { confirmDialog, promptDialog } from './dialog.js';
 import { skRows } from './skeleton.js';
+import { ic } from './icons.js';
 import { openMenu } from './menu.js';
 import { linkItem, unlinkItem } from './project.js';
 import { openDocPage } from './kb-doc.js';
@@ -150,7 +151,7 @@ export async function loadKb() {
       '<div class="k-meta"><span>' + (k.docs || 0) + ' 文献</span><span>' + (k.chunks || 0) + ' 分块</span>' +
       (kbSize ? '<span>' + kbSize + ' KB</span>' : '') + '</div>' +
       (k.active ? '<span class="k-active-dot" title="当前库"></span>' : '') +
-      '<button class="kb-del" data-delkb="' + esc(k.name) + '" title="删除此知识库">✕</button>' +
+      '<button class="kb-del" data-delkb="' + esc(k.name) + '" title="删除此知识库">' + ic('x') + '</button>' +
       '</div>';
   }).join('');
   el.querySelectorAll('.kb-item').forEach(item => {

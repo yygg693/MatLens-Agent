@@ -14,6 +14,7 @@
  *   3. 没有「找 OA 全文」的概念（数据集没有全文版），改为「看文件清单」。
  * ═══════════════════════════════════════════════════════════════ */
 import { $id, esc, toast, jget, jpost, S } from './core.js';
+import { ic } from './icons.js';
 
 const MAX_DS = 40;
 let _dsItems = [];
@@ -303,7 +304,7 @@ function _dsOverlay(title, html) {
     ov.id = 'kb-ds-overlay';
     ov.className = 'kb-ds-overlay';
     ov.innerHTML = '<div class="kb-ds-ovbox"><div class="kb-ds-ovhead"><b></b>' +
-      '<button class="kb-ds-ovx" title="关闭">✕</button></div><div class="kb-ds-ovbody"></div></div>';
+      '<button class="kb-ds-ovx" title="关闭">' + ic('x') + '</button></div><div class="kb-ds-ovbody"></div></div>';
     document.body.appendChild(ov);
     ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
     ov.querySelector('.kb-ds-ovx').onclick = () => ov.remove();
