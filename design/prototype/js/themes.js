@@ -14,125 +14,30 @@
 export const STORAGE_KEY = 'ml-theme';
 
 /** 历史偏好值 → 皮肤 id（旧版本只存 dark/light/system）。 */
+/** 旧皮肤 id → 现在的两档。22 套已下线，但老机器 localStorage 里还存着
+ *  'oled' / 'paper' 之类的值，必须按原来的明暗归属折叠，不然会莫名跳回浅色或深色。 */
 export const SKIN_ALIASES = {
-  dark: 'deep-space',
-  light: 'mist',
+  'deep-space': 'dark', graphene: 'dark', crucible: 'dark', aurora: 'dark', quantum: 'dark',
+  abyss: 'dark', 'mono-ink': 'dark', cyber: 'dark', steel: 'dark', bronze: 'dark',
+  oled: 'dark', nord: 'dark', catppuccin: 'dark', tokyo: 'dark', gruvbox: 'dark', everforest: 'dark',
+  mist: 'light', parchment: 'light', celadon: 'light', bloom: 'light', paper: 'light', solarized: 'light',
 };
 
 /** 跟随系统时用的默认皮肤对。 */
-export const SYSTEM_SKIN = { dark: 'deep-space', light: 'mist' };
+export const SYSTEM_SKIN = { dark: 'dark', light: 'light' };
 
-/** 皮肤注册表：顺序即设置页画廊的展示顺序（深色在前、浅色在后）。 */
+/** 皮肤注册表：只保留深色 / 浅色（2026-11-21）。
+ *  设置页画廊、⌘K 命令面板都从这张表生成，加一项就会多一张色卡 —— 刻意保持两项。 */
 export const SKINS = [
   {
-    id: 'deep-space', label: '深空', mode: 'dark',
+    id: 'dark', label: '深色', mode: 'dark',
     desc: '深空玻璃 · 天青与靛蓝（默认）',
     swatch: ['#0a0e1a', '#38bdf8', '#6366f1'],
   },
   {
-    id: 'graphene', label: '石墨烯', mode: 'dark',
-    desc: '石墨黑 + 钢银 · 冷冽六角晶格',
-    swatch: ['#0a0c10', '#9fc7dd', '#64748b'],
-  },
-  {
-    id: 'crucible', label: '熔炉', mode: 'dark',
-    desc: '高温实验 · 琥珀与炉火橙',
-    swatch: ['#140a06', '#ffb35c', '#c2410c'],
-  },
-  {
-    id: 'aurora', label: '极光', mode: 'dark',
-    desc: '极夜绿紫 · 低温等离子辉光',
-    swatch: ['#05100e', '#34d399', '#a78bfa'],
-  },
-  {
-    id: 'quantum', label: '量子紫', mode: 'dark',
-    desc: '深紫近黑 · 品红高光',
-    swatch: ['#0b0713', '#a855f7', '#f472b6'],
-  },
-  {
-    id: 'abyss', label: '深海', mode: 'dark',
-    desc: '深海蓝黑 · 生物荧光青',
-    swatch: ['#04101c', '#22d3ee', '#1d4ed8'],
-  },
-  {
-    id: 'mono-ink', label: '墨白', mode: 'dark',
-    desc: '纯灰阶 · 纸墨般克制',
-    swatch: ['#0b0b0c', '#e6e6e6', '#8a8a8a'],
-  },
-  {
-    id: 'cyber', label: '赛博', mode: 'dark',
-    desc: '黑底霓虹 · 终端绿与电光青',
-    swatch: ['#04080a', '#00ffa3', '#00d9ff'],
-  },
-  {
-    id: 'steel', label: '钢蓝', mode: 'dark',
-    desc: '冷轧钢 + 青灰 · 工业仪表盘',
-    swatch: ['#10151c', '#8fb6d8', '#5a7c99'],
-  },
-  {
-    id: 'bronze', label: '青铜', mode: 'dark',
-    desc: '铜绿包浆 + 錾刻 · 老仪器金属',
-    swatch: ['#0f0d08', '#d8b26a', '#79b4a0'],
-  },
-  {
-    id: 'oled', label: '纯黑', mode: 'dark',
-    desc: 'OLED 纯黑 · 只留白与灰，夜间省电',
-    swatch: ['#000000', '#fafafa', '#6b6b6b'],
-  },
-  {
-    id: 'nord', label: '极圈', mode: 'dark',
-    desc: 'Nord 官方色板 · 极夜蓝灰，低饱和',
-    swatch: ['#2e3440', '#88c0d0', '#81a1c1'],
-  },
-  {
-    id: 'catppuccin', label: '猫咖', mode: 'dark',
-    desc: 'Catppuccin Mocha · 奶油粉彩，柔圆角',
-    swatch: ['#1e1e2e', '#cba6f7', '#89b4fa'],
-  },
-  {
-    id: 'tokyo', label: '东京夜', mode: 'dark',
-    desc: 'Tokyo Night · 藏青夜色 + 蓝紫霓虹',
-    swatch: ['#1a1b26', '#7aa2f7', '#bb9af7'],
-  },
-  {
-    id: 'gruvbox', label: '暖木', mode: 'dark',
-    desc: 'Gruvbox · 复古暖棕，旧木仪器面板',
-    swatch: ['#282828', '#fabd2f', '#fe8019'],
-  },
-  {
-    id: 'everforest', label: '森林', mode: 'dark',
-    desc: 'Everforest · 暖绿自然，哑光低刺激',
-    swatch: ['#2d353b', '#a7c080', '#7fbbb3'],
-  },
-  {
-    id: 'mist', label: '晨雾', mode: 'light',
-    desc: '浅色默认 · 冷雾白 + 天青',
+    id: 'light', label: '浅色', mode: 'light',
+    desc: '冷雾白 + 天青 · 长文阅读不刺眼',
     swatch: ['#f4f6fb', '#0ea5e9', '#6366f1'],
-  },
-  {
-    id: 'parchment', label: '羊皮纸', mode: 'light',
-    desc: '米黄纸感 + 衬线字 · 读论文不刺眼',
-    swatch: ['#f7f1e6', '#a16207', '#92400e'],
-  },
-  {
-    id: 'celadon', label: '青瓷', mode: 'light',
-    desc: '淡青釉面 · 实验室冷光',
-    swatch: ['#eef5f2', '#0f766e', '#0369a1'],
-  },
-  {
-    id: 'bloom', label: '樱粉', mode: 'light',
-    desc: '樱粉底色 · 玫红与紫罗兰',
-    swatch: ['#fdf2f5', '#be185d', '#7c3aed'],
-  },
-  {
-    id: 'paper', label: '素纸', mode: 'light',
-    desc: '无彩浅纸 · 只有墨与灰',
-    swatch: ['#f5f4f1', '#1c1917', '#78716c'],
-  },
-  {
-    id: 'solarized', label: '日光', mode: 'light',
-    desc: 'Solarized Light · 精确对比的米黄阅读色',
-    swatch: ['#fdf6e3', '#268bd2', '#2aa198'],
   },
 ];
 

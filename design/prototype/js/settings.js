@@ -63,20 +63,20 @@ function bindNav() {
    配色本身全在 CSS 的 :root[data-skin="..."] 块里，这里只切 data-skin/data-mode。 ── */
 
 let _themeSwitchHandler = null;  // loadSettings 注入：切换时把 theme 写回后端
-let _themePref = 'deep-space';   // 当前偏好（皮肤 id 或 'system'）
-let _lastSkin = 'deep-space';    // 上一次亲手选的皮肤（关掉「跟随系统」时回到这里）
+let _themePref = 'dark';         // 当前偏好（'dark' | 'light' | 'system'）
+let _lastSkin = 'dark';          // 上一次亲手选的（关掉「跟随系统」时回到这里）
 
 /** 皮肤 id → 显示名（提示文案用）。 */
 function skinLabel(id) {
   for (let i = 0; i < SKINS.length; i++) if (SKINS[i].id === id) return SKINS[i].label;
-  return '深空';
+  return '深色';
 }
 
 /** 按当前 data-skin 与偏好刷新画廊选中态 / 跟随系统开关。 */
 function syncSkinGallery() {
   const grid = $id('skin-grid');
   if (!grid) return;
-  const active = document.documentElement.getAttribute('data-skin') || 'deep-space';
+  const active = document.documentElement.getAttribute('data-skin') || 'dark';
   Array.prototype.forEach.call(grid.querySelectorAll('[data-skin]'), (card) => {
     const on = card.getAttribute('data-skin') === active;
     card.classList.toggle('active', on);
@@ -94,12 +94,10 @@ function syncSkinGallery() {
 function renderSkinGallery() {
   const grid = $id('skin-grid');
   if (!grid) return;
-  // 套数按注册表动态算，不写死（2026-11-18 从 16 套扩到 22 套时发现的过期文案）
+  // 2026-11-21：22 套收敛成深/浅两套，这里不再按注册表算套数
   const countDesc = $id('skin-count-desc');
   if (countDesc) {
-    const dark = SKINS.filter((s) => s.mode !== 'light').length;
-    const light = SKINS.length - dark;
-    countDesc.textContent = '配色与质感 · 深色 ' + dark + ' 套 / 浅色 ' + light + ' 套，点选即生效';
+    countDesc.textContent = '深色 / 浅色，点选即生效；打开「跟随系统」后随电脑外观自动切换';
   }
   if (!grid.getAttribute('data-built')) {
     grid.innerHTML = SKINS.map((s) => {

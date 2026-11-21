@@ -31,28 +31,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "skins-preview")
 
 SKINS = [
-    ("deep-space", "#0a0e1a", "深空 Deep Space", "深空玻璃 · 天青与靛蓝"),
-    ("graphene", "#0a0c10", "石墨烯 Graphene", "石墨黑 + 钢银 · 冷冽六角晶格"),
-    ("crucible", "#140a06", "熔炉 Crucible", "高温实验 · 琥珀与炉火橙"),
-    ("aurora", "#05100e", "极光 Aurora", "极夜绿紫 · 低温等离子辉光"),
-    ("quantum", "#0b0713", "量子紫 Quantum", "深紫近黑 · 品红高光"),
-    ("abyss", "#04101c", "深海 Abyss", "深海蓝黑 · 生物荧光青"),
-    ("mono-ink", "#0b0b0c", "墨白 Mono Ink", "纯灰阶 · 纸墨般克制"),
-    ("cyber", "#04080a", "赛博 Cyber", "黑底霓虹 · 终端绿与电光青"),
-    ("steel", "#10151c", "钢蓝 Steel", "冷轧钢 + 青灰 · 工业仪表盘"),
-    ("bronze", "#0f0d08", "青铜 Bronze", "铜绿包浆 + 錾刻 · 老仪器金属"),
-    ("oled", "#000000", "纯黑 OLED", "OLED 纯黑 · 只留白与灰"),
-    ("nord", "#2e3440", "极圈 Nord", "Nord 官方色板 · 极夜蓝灰低饱和"),
-    ("catppuccin", "#1e1e2e", "猫咖 Catppuccin", "Catppuccin Mocha · 奶油粉彩"),
-    ("tokyo", "#1a1b26", "东京夜 Tokyo", "Tokyo Night · 藏青 + 蓝紫霓虹"),
-    ("gruvbox", "#282828", "暖木 Gruvbox", "Gruvbox · 复古暖棕旧木面板"),
-    ("everforest", "#2d353b", "森林 Everforest", "Everforest · 暖绿自然哑光"),
-    ("mist", "#f4f6fb", "晨雾 Mist", "浅色默认 · 冷雾白 + 天青"),
-    ("parchment", "#f7f1e6", "羊皮纸 Parchment", "米黄纸感 + 衬线字 · 读论文不刺眼"),
-    ("celadon", "#eef5f2", "青瓷 Celadon", "淡青釉面 · 实验室冷光"),
-    ("bloom", "#fdf2f5", "樱粉 Bloom", "樱粉暖底 · 玫红与紫罗兰"),
-    ("paper", "#f5f4f1", "素纸 Paper", "无彩浅纸 · 只有墨与灰"),
-    ("solarized", "#fdf6e3", "日光 Solarized", "Solarized Light · 米黄阅读色"),
+    # 2026-11-21：22 套收敛为深/浅两档。这套自检脚本跟着收缩，
+    # 逐套截图 / 对比度 / 阶梯审计仍然照跑，只是样本从 22 变 2。
+    ("dark", "#0a0e1a", "深色 Dark", "深空玻璃 · 天青与靛蓝"),
+    ("light", "#f4f6fb", "浅色 Light", "冷雾白 + 天青 · 长文阅读不刺眼"),
 ]
 
 PAGES = [("project", "课题"), ("chat", "对话"), ("kb", "知识库"), ("tools", "工具中心"),
@@ -309,7 +291,7 @@ def run_shots(pw, problems):
             except Exception:
                 pass
 
-    for skin in ("deep-space", "mist"):
+    for skin in ("dark", "light"):
         b, page = fresh_page(pw)
         try:
             enter_skin(page, skin)
@@ -607,23 +589,23 @@ def run_flow(page, problems):
 
     if not open_settings(page, problems, "flow"):
         return
-    page.evaluate("() => { const c = document.querySelector('#skin-grid [data-skin=\"oled\"]'); if (c) c.click(); }")
+    page.evaluate("() => { const c = document.querySelector('#skin-grid [data-skin=\"light\"]'); if (c) c.click(); }")
     page.wait_for_timeout(700)
     state = page.evaluate("""() => ({
       skin: document.documentElement.getAttribute('data-skin'),
       ls: localStorage.getItem('ml-theme'),
       active: document.querySelectorAll('#skin-grid .skin-card.active').length })""")
-    print("[flow] 点「纯黑」→", state)
-    if state["skin"] != "oled" or state["ls"] != "oled" or state["active"] != 1:
+    print("[flow] 点「浅色」→", state)
+    if state["skin"] != "light" or state["ls"] != "light" or state["active"] != 1:
         problems.append(f"点选皮肤未生效: {state}")
-    if backend_theme() != "oled":
+    if backend_theme() != "light":
         problems.append("点选皮肤未写回后端 general.theme")
 
     page.reload(wait_until="commit", timeout=20000)
     page.wait_for_timeout(2100)
-    if page.evaluate("() => document.documentElement.getAttribute('data-skin')") != "oled":
+    if page.evaluate("() => document.documentElement.getAttribute('data-skin')") != "light":
         problems.append("刷新后皮肤丢失（本机偏好未生效）")
-    print("[flow] 刷新后仍是 oled ✓")
+    print("[flow] 刷新后仍是 light ✓")
 
     if not open_settings(page, problems, "flow2"):
         return
@@ -650,7 +632,13 @@ def run_flow(page, problems):
 
 def run_sheet(problems):
     from PIL import Image, ImageDraw, ImageFont
-    cols, tw, th, gap, pad, label_h = 4, 470, 282, 14, 20, 46
+    # 2026-11-21：只有两套时按 2 列排，画布跟着内容收（原来是固定 4 列，2 套会留下半张黑边）
+    n = len(SKINS)
+    cols = min(4, n)
+    if n <= 2:
+        tw, th, gap, pad, label_h = 700, 420, 16, 20, 50
+    else:
+        tw, th, gap, pad, label_h = 470, 282, 14, 20, 46
     rows = (len(SKINS) + cols - 1) // cols
     w = pad * 2 + cols * tw + (cols - 1) * gap
     h = pad * 2 + rows * (th + label_h) + (rows - 1) * gap
