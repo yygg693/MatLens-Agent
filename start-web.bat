@@ -18,5 +18,5 @@ REM ═════════════════════════�
 echo 正在启动 MatLens Gradio 轻量版，浏览器将自动打开 http://127.0.0.1:7860 ...
 echo （正式使用请用 start-matlens.bat 启动主工作台 :7896）
 start "" http://127.0.0.1:7860
-"C:\Users\USER\.workbuddy\binaries\python\envs\matlens2\Scripts\python.exe" matlens web --port 7860
+"%~dp0.venv\Scripts\python.exe" -m matlens_cli.main web --port 7860
 pause
