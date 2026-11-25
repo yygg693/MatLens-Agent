@@ -396,6 +396,7 @@ matlens_cli/dingtalk_auth.py
 matlens_cli/doctor.py
 matlens_cli/doctor_live.py
 matlens_cli/dump.py
+matlens_cli/env_compat.py
 matlens_cli/env_loader.py
 matlens_cli/fallback_cmd.py
 matlens_cli/fallback_config.py
@@ -408,6 +409,7 @@ matlens_cli/gitlock.py
 matlens_cli/goals.py
 matlens_cli/gui_uninstall.py
 matlens_cli/heartbeat.py
+matlens_cli/home_migration.py
 matlens_cli/hooks.py
 matlens_cli/init_command.py
 matlens_cli/input_sanitize.py
@@ -711,6 +713,9 @@ plugins/memory/honcho/plugin.yaml
 plugins/memory/honcho/session.py
 plugins/memory/mem0/__init__.py
 plugins/memory/mem0/_backend.py
+plugins/memory/mem0/_dedup.py
+plugins/memory/mem0/_hybrid.py
+plugins/memory/mem0/_keyword_index.py
 plugins/memory/mem0/_oss_providers.py
 plugins/memory/mem0/_setup.py
 plugins/memory/mem0/plugin.yaml
@@ -955,6 +960,7 @@ tests/test_dispatch_session_id.py
 tests/test_empty_model_fallback.py
 tests/test_empty_session_hygiene.py
 tests/test_engines_satisfiable.py
+tests/test_env_compat_rename.py
 tests/test_env_loader_applied_homes.py
 tests/test_env_loader_op_bootstrap.py
 tests/test_env_loader_secret_sources.py
@@ -976,6 +982,7 @@ tests/test_hermes_state_compression_locks.py
 tests/test_hermes_state_readonly_preflight.py
 tests/test_hermes_state_wal_fallback.py
 tests/test_hermetic_side_effect_guards.py
+tests/test_home_migration.py
 tests/test_honcho_client_concurrency.py
 tests/test_honcho_client_config.py
 tests/test_honcho_session_context.py
